@@ -1,0 +1,5 @@
+{
+  "name": "SawitNiaga Admin",
+  "description": "Aplikasi admin SawitNiaga untuk pantau orderan masuk minyak goreng, laporan orderan, menu setoran, dan manajemen produk.",
+  "requestFramePermissions": []
+}
