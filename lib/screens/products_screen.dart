@@ -267,6 +267,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     );
     if (confirmed == true) {
       await widget.api.deleteProduct(p.id);
+      if (!mounted) return;
       _loadProducts();
     }
   }

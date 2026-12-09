@@ -17,6 +17,21 @@ class ReceiptPrinter {
     marginAll: 3 * PdfPageFormat.mm,
   );
 
+  static pw.Widget _dashedDivider() {
+    return pw.Container(
+      margin: const pw.EdgeInsets.symmetric(vertical: 4),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(
+          bottom: pw.BorderSide(
+            color: PdfColors.grey700,
+            width: 0.6,
+            style: pw.BorderStyle.dashed,
+          ),
+        ),
+      ),
+    );
+  }
+
   static Future<void> printOrder58mm(Order order) async {
     final doc = pw.Document();
     final dateStr = order.createdAt.isNotEmpty
@@ -46,7 +61,7 @@ class ReceiptPrinter {
                 ),
               ),
               pw.SizedBox(height: 4),
-              pw.Divider(borderStyle: pw.BorderStyle.dashed, thickness: 0.6),
+              _dashedDivider(),
               pw.Text('No. Order : ${order.orderCode}', style: const pw.TextStyle(fontSize: 8)),
               pw.Text('Tanggal   : $dateStr', style: const pw.TextStyle(fontSize: 8)),
               pw.Text(
@@ -58,7 +73,7 @@ class ReceiptPrinter {
               if (order.address.isNotEmpty)
                 pw.Text('Alamat    : ${order.address}', style: const pw.TextStyle(fontSize: 8)),
               pw.Text('Bayar     : ${order.paymentMethod}', style: const pw.TextStyle(fontSize: 8)),
-              pw.Divider(borderStyle: pw.BorderStyle.dashed, thickness: 0.6),
+              _dashedDivider(),
               ...order.items.map(
                 (item) => pw.Padding(
                   padding: const pw.EdgeInsets.symmetric(vertical: 2),
@@ -86,7 +101,7 @@ class ReceiptPrinter {
                   ),
                 ),
               ),
-              pw.Divider(borderStyle: pw.BorderStyle.dashed, thickness: 0.6),
+              _dashedDivider(),
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
@@ -113,7 +128,7 @@ class ReceiptPrinter {
                 pw.Text('Catatan: ${order.notes}', style: const pw.TextStyle(fontSize: 7.5)),
               ],
               pw.SizedBox(height: 6),
-              pw.Divider(borderStyle: pw.BorderStyle.dashed, thickness: 0.6),
+              _dashedDivider(),
               pw.Center(
                 child: pw.Text(
                   'Terima kasih atas pesanan Anda',
@@ -130,6 +145,7 @@ class ReceiptPrinter {
     await Printing.layoutPdf(
       name: 'Nota_${order.orderCode}_58mm',
       format: format58mm,
+      dynamicLayout: false,
       onLayout: (PdfPageFormat _) async => doc.save(),
     );
   }

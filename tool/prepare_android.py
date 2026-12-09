@@ -60,8 +60,20 @@ def patch_kts(path: str):
     with open(path, "r", encoding="utf-8") as f:
         text = f.read()
 
-    text = re.sub(r"compileSdk\s*=\s*flutter\.compileSdkVersion", "compileSdk = 35", text)
+    text = re.sub(
+        r"compileSdk\s*=\s*(?:flutter\.compileSdkVersion|\d+)",
+        "compileSdk = 36",
+        text,
+    )
     text = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 21", text)
+
+    if "multiDexEnabled" not in text:
+        text = re.sub(
+            r"(defaultConfig\s*\{)",
+            r"\1\n        multiDexEnabled = true",
+            text,
+            count=1,
+        )
 
     if "isCoreLibraryDesugaringEnabled" not in text:
         text = re.sub(
@@ -91,10 +103,26 @@ def patch_groovy(path: str):
     with open(path, "r", encoding="utf-8") as f:
         text = f.read()
 
-    text = re.sub(r"compileSdkVersion\s+flutter\.compileSdkVersion", "compileSdkVersion 35", text)
-    text = re.sub(r"compileSdk\s*=?\s*flutter\.compileSdkVersion", "compileSdk 35", text)
+    text = re.sub(
+        r"compileSdkVersion\s+(?:flutter\.compileSdkVersion|\d+)",
+        "compileSdkVersion 36",
+        text,
+    )
+    text = re.sub(
+        r"compileSdk\s*=?\s*(?:flutter\.compileSdkVersion|\d+)",
+        "compileSdk 36",
+        text,
+    )
     text = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 21", text)
     text = re.sub(r"minSdk\s*=?\s*flutter\.minSdkVersion", "minSdk 21", text)
+
+    if "multiDexEnabled" not in text:
+        text = re.sub(
+            r"(defaultConfig\s*\{)",
+            r"\1\n        multiDexEnabled true",
+            text,
+            count=1,
+        )
 
     if "coreLibraryDesugaringEnabled" not in text:
         text = re.sub(

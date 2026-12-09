@@ -130,6 +130,7 @@ class _SetoranScreenState extends State<SetoranScreen> {
                             referenceNo: refCtrl.text.trim(),
                             notes: notesCtrl.text.trim(),
                           );
+                          if (!mounted) return;
                           _loadData();
                         },
                         child: const Text('Simpan Setoran'),
@@ -163,6 +164,7 @@ class _SetoranScreenState extends State<SetoranScreen> {
     );
     if (confirmed == true) {
       await widget.api.deleteSetoran(s.id);
+      if (!mounted) return;
       _loadData();
     }
   }
@@ -308,6 +310,7 @@ class _SetoranScreenState extends State<SetoranScreen> {
                                     OutlinedButton(
                                       onPressed: () async {
                                         await widget.api.verifySetoran(s.id);
+                                        if (!mounted) return;
                                         _loadData();
                                       },
                                       child: const Text('Verifikasi'),
