@@ -1,22 +1,51 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 
 class ApiService {
+  static const String _prefBaseUrlKey = 'flask_api_base_url';
   static const String _envBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'http://10.0.2.2:5000',
   );
 
+  final SharedPreferencesAsync _prefs = SharedPreferencesAsync();
+
   // Default emulator Android ke Flask localhost: http://10.0.2.2:5000
   // Bisa di-override saat build APK via --dart-define=API_BASE_URL=https://username.pythonanywhere.com
-  // atau diubah langsung di aplikasi lewat tombol Pengaturan Server
+  // atau diubah langsung di aplikasi lewat tombol Pengaturan Server (disimpan permanen di DataStore)
   String baseUrl;
 
   ApiService({String? baseUrl})
       : baseUrl = (baseUrl != null && baseUrl.isNotEmpty)
-            ? baseUrl
+            ? baseUrl.trim().replaceAll(RegExp(r'/+$'), '')
             : (_envBaseUrl.isNotEmpty ? _envBaseUrl : 'http://10.0.2.2:5000');
+
+  String get _defaultBaseUrl =>
+      _envBaseUrl.isNotEmpty ? _envBaseUrl : 'http://10.0.2.2:5000';
+
+  Future<void> loadSavedBaseUrl() async {
+    try {
+      final saved = await _prefs.getString(_prefBaseUrlKey);
+      if (saved != null && saved.trim().isNotEmpty) {
+        baseUrl = saved.trim().replaceAll(RegExp(r'/+$'), '');
+      }
+    } catch (_) {
+      // Gunakan default jika DataStore belum tersedia
+    }
+  }
+
+  Future<void> saveBaseUrl(String rawUrl) async {
+    final cleaned = rawUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (cleaned.isEmpty) {
+      baseUrl = _defaultBaseUrl;
+      await _prefs.remove(_prefBaseUrlKey);
+    } else {
+      baseUrl = cleaned;
+      await _prefs.setString(_prefBaseUrlKey, cleaned);
+    }
+  }
 
   Future<List<Order>> fetchOrders({String status = 'semua'}) async {
     final uri = Uri.parse('$baseUrl/api/orders?status=$status');

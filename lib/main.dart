@@ -13,17 +13,21 @@ import 'utils/date_helper.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await NotificationService.init();
-  runApp(const SawitNiagaApp());
+  final api = ApiService();
+  await api.loadSavedBaseUrl();
+  runApp(SawitNiagaApp(api: api));
 }
 
 class SawitNiagaApp extends StatefulWidget {
-  const SawitNiagaApp({super.key});
+  final ApiService? api;
+  const SawitNiagaApp({super.key, this.api});
 
   @override
   State<SawitNiagaApp> createState() => _SawitNiagaAppState();
 }
 
 class _SawitNiagaAppState extends State<SawitNiagaApp> {
+  late final ApiService _api = widget.api ?? ApiService();
   ThemeMode _themeMode = ThemeMode.light;
 
   void _toggleTheme() {
@@ -52,6 +56,7 @@ class _SawitNiagaAppState extends State<SawitNiagaApp> {
         scaffoldBackgroundColor: const Color(0xFF121212),
       ),
       home: HomeShell(
+        api: _api,
         themeMode: _themeMode,
         onToggleTheme: _toggleTheme,
       ),
@@ -60,11 +65,13 @@ class _SawitNiagaAppState extends State<SawitNiagaApp> {
 }
 
 class HomeShell extends StatefulWidget {
+  final ApiService api;
   final ThemeMode themeMode;
   final VoidCallback onToggleTheme;
 
   const HomeShell({
     super.key,
+    required this.api,
     required this.themeMode,
     required this.onToggleTheme,
   });
@@ -74,7 +81,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  final ApiService _api = ApiService();
+  ApiService get _api => widget.api;
   int _tabIndex = 0;
   List<AppNotification> _notifications = [];
   int _lastSeenNotifId = 0;
@@ -84,6 +91,7 @@ class _HomeShellState extends State<HomeShell> {
   bool _isLoggedIn = false;
   String? _loggedInUser;
   int _orderRefreshTrigger = 0;
+  int _serverVersion = 0;
 
   @override
   void initState() {
@@ -362,11 +370,16 @@ class _HomeShellState extends State<HomeShell> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
           FilledButton(
-            onPressed: () {
+            onPressed: () async {
+              await _api.saveBaseUrl(ctrl.text);
+              if (!mounted) return;
               setState(() {
-                _api.baseUrl = ctrl.text.trim().replaceAll(RegExp(r'/+$'), '');
+                _serverVersion++;
               });
-              Navigator.pop(ctx);
+              if (ctx.mounted) Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Alamat server disimpan: ${_api.baseUrl}')),
+              );
               _pollNotifications(initial: true);
             },
             child: const Text('Simpan'),
@@ -383,13 +396,25 @@ class _HomeShellState extends State<HomeShell> {
     final titles = ['Orderan Masuk', 'Laporan Orderan', 'Menu Setoran', 'Produk Minyak'];
     final screens = [
       IncomingOrdersScreen(
+        key: ValueKey('orders_$_serverVersion'),
         api: _api,
         isLoggedIn: _isLoggedIn,
         refreshTrigger: _orderRefreshTrigger,
       ),
-      OrderReportScreen(api: _api),
-      SetoranScreen(api: _api, isLoggedIn: _isLoggedIn),
-      ProductsScreen(api: _api, isLoggedIn: _isLoggedIn),
+      OrderReportScreen(
+        key: ValueKey('report_$_serverVersion'),
+        api: _api,
+      ),
+      SetoranScreen(
+        key: ValueKey('setoran_$_serverVersion'),
+        api: _api,
+        isLoggedIn: _isLoggedIn,
+      ),
+      ProductsScreen(
+        key: ValueKey('products_$_serverVersion'),
+        api: _api,
+        isLoggedIn: _isLoggedIn,
+      ),
     ];
     final unreadCount = _notifications.where((n) => !n.isRead).length;
 
