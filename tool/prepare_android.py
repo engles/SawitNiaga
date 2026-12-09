@@ -13,6 +13,24 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 MANIFEST_PATH = os.path.join(ROOT, "android", "app", "src", "main", "AndroidManifest.xml")
 BACKUP_MANIFEST = os.path.join(ROOT, ".AndroidManifest.xml.bak")
+ANDROID_RES_DIR = os.path.join(ROOT, "android", "app", "src", "main", "res")
+CUSTOM_ICON_RES_DIR = os.path.join(ROOT, "assets", "android_icon", "res")
+
+
+def apply_custom_launcher_icon():
+    if not os.path.isdir(CUSTOM_ICON_RES_DIR):
+        print("Info: assets/android_icon/res tidak ditemukan, melewati penggantian ikon.")
+        return
+
+    for root, _, files in os.walk(CUSTOM_ICON_RES_DIR):
+        rel = os.path.relpath(root, CUSTOM_ICON_RES_DIR)
+        dest_dir = os.path.join(ANDROID_RES_DIR, rel) if rel != "." else ANDROID_RES_DIR
+        os.makedirs(dest_dir, exist_ok=True)
+        for filename in files:
+            src_file = os.path.join(root, filename)
+            dst_file = os.path.join(dest_dir, filename)
+            shutil.copy2(src_file, dst_file)
+    print("Applied custom SawitNiaga Android launcher icons.")
 
 
 def ensure_android_project():
@@ -34,6 +52,8 @@ def ensure_android_project():
     if os.path.exists(BACKUP_MANIFEST):
         os.makedirs(os.path.dirname(MANIFEST_PATH), exist_ok=True)
         shutil.move(BACKUP_MANIFEST, MANIFEST_PATH)
+
+    apply_custom_launcher_icon()
 
 
 def patch_kts(path: str):
