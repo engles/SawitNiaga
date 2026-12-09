@@ -17,6 +17,29 @@ ANDROID_RES_DIR = os.path.join(ROOT, "android", "app", "src", "main", "res")
 CUSTOM_ICON_RES_DIR = os.path.join(ROOT, "assets", "android_icon", "res")
 
 
+PROGUARD_PATH = os.path.join(ROOT, "android", "app", "proguard-rules.pro")
+BACKUP_PROGUARD = os.path.join(ROOT, ".proguard-rules.pro.bak")
+
+DEFAULT_PROGUARD_RULES = """# SawitNiaga Admin ProGuard / R8 rules for Release APK
+-keepattributes Signature
+-keepattributes *Annotation*
+-dontwarn sun.misc.**
+-keep class * extends com.google.gson.TypeAdapter
+-keep class * implements com.google.gson.TypeAdapterFactory
+-keep class * implements com.google.gson.JsonSerializer
+-keep class * implements com.google.gson.JsonDeserializer
+-keepclassmembers,allowobfuscation class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
+-keep,allowobfuscation,allowshrinking class com.google.gson.reflect.TypeToken
+-keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
+-keep class com.dexterous.** { *; }
+-keep class io.flutter.plugins.sharedpreferences.** { *; }
+-dontwarn io.flutter.plugins.sharedpreferences.**
+-keep class androidx.datastore.** { *; }
+"""
+
+
 def apply_custom_launcher_icon():
     if not os.path.isdir(CUSTOM_ICON_RES_DIR):
         print("Info: assets/android_icon/res tidak ditemukan, melewati penggantian ikon.")
@@ -33,9 +56,21 @@ def apply_custom_launcher_icon():
     print("Applied custom SawitNiaga Android launcher icons.")
 
 
+def ensure_proguard_rules():
+    os.makedirs(os.path.dirname(PROGUARD_PATH), exist_ok=True)
+    if os.path.exists(BACKUP_PROGUARD):
+        shutil.move(BACKUP_PROGUARD, PROGUARD_PATH)
+    elif not os.path.exists(PROGUARD_PATH):
+        with open(PROGUARD_PATH, "w", encoding="utf-8") as f:
+            f.write(DEFAULT_PROGUARD_RULES)
+    print(f"Ensured ProGuard rules: {PROGUARD_PATH}")
+
+
 def ensure_android_project():
     if os.path.exists(MANIFEST_PATH):
         shutil.copy2(MANIFEST_PATH, BACKUP_MANIFEST)
+    if os.path.exists(PROGUARD_PATH):
+        shutil.copy2(PROGUARD_PATH, BACKUP_PROGUARD)
 
     cmd = [
         "flutter",
@@ -53,6 +88,7 @@ def ensure_android_project():
         os.makedirs(os.path.dirname(MANIFEST_PATH), exist_ok=True)
         shutil.move(BACKUP_MANIFEST, MANIFEST_PATH)
 
+    ensure_proguard_rules()
     apply_custom_launcher_icon()
 
 
@@ -79,6 +115,14 @@ def patch_kts(path: str):
         text = re.sub(
             r"(compileOptions\s*\{)",
             r"\1\n        isCoreLibraryDesugaringEnabled = true",
+            text,
+            count=1,
+        )
+
+    if "proguard-rules.pro" not in text and re.search(r"buildTypes\s*\{[\s\S]*?release\s*\{", text):
+        text = re.sub(
+            r"(buildTypes\s*\{[\s\S]*?release\s*\{)",
+            r'\1\n            isMinifyEnabled = true\n            isShrinkResources = true\n            proguardFiles(\n                getDefaultProguardFile("proguard-android-optimize.txt"),\n                "proguard-rules.pro",\n            )',
             text,
             count=1,
         )
@@ -128,6 +172,14 @@ def patch_groovy(path: str):
         text = re.sub(
             r"(compileOptions\s*\{)",
             r"\1\n        coreLibraryDesugaringEnabled true",
+            text,
+            count=1,
+        )
+
+    if "proguard-rules.pro" not in text and re.search(r"buildTypes\s*\{[\s\S]*?release\s*\{", text):
+        text = re.sub(
+            r"(buildTypes\s*\{[\s\S]*?release\s*\{)",
+            r"\1\n            minifyEnabled true\n            shrinkResources true\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
             text,
             count=1,
         )

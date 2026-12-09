@@ -14,7 +14,7 @@ dependencies:
   flutter_local_notifications: ^18.0.1
   pdf: ^3.11.1
   printing: ^5.13.4
-  shared_preferences: ^2.3.3
+  shared_preferences: ^2.5.2
 
 dev_dependencies:
   flutter_test:

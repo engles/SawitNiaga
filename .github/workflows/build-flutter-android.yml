@@ -1,4 +1,4 @@
-name: Build Flutter Android Debug APK
+name: Build Flutter Android APK (Debug & Release)
 
 on:
   push:
@@ -43,7 +43,7 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
 
-      - name: Build Debug APK
+      - name: Build Debug & Release APK
         env:
           INPUT_URL: ${{ github.event.inputs.api_base_url }}
           VAR_URL: ${{ vars.FLASK_API_URL }}
@@ -51,8 +51,10 @@ jobs:
           API_URL="${INPUT_URL:-$VAR_URL}"
           if [ -n "$API_URL" ]; then
             flutter build apk --debug --dart-define=API_BASE_URL="$API_URL"
+            flutter build apk --release --dart-define=API_BASE_URL="$API_URL"
           else
             flutter build apk --debug
+            flutter build apk --release
           fi
 
       - name: Upload Debug APK artifact
@@ -61,18 +63,29 @@ jobs:
           name: sawitniaga-admin-debug-apk
           path: build/app/outputs/apk/debug/app-debug.apk
 
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sawitniaga-admin-release-apk
+          path: build/app/outputs/apk/release/app-release.apk
+
       - name: Publish Release on tag
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: build/app/outputs/apk/debug/app-debug.apk
+          generate_release_notes: true
+          files: |
+            build/app/outputs/apk/release/app-release.apk
+            build/app/outputs/apk/debug/app-debug.apk
 
-      - name: Publish Latest Debug APK Release
+      - name: Publish Latest Debug & Release APK
         if: "!startsWith(github.ref, 'refs/tags/')"
         uses: softprops/action-gh-release@v2
         with:
           tag_name: debug-latest
-          name: SawitNiaga Admin Debug APK (Latest)
+          name: SawitNiaga Admin APK (Latest)
           prerelease: true
           make_latest: "false"
-          files: build/app/outputs/apk/debug/app-debug.apk
+          files: |
+            build/app/outputs/apk/release/app-release.apk
+            build/app/outputs/apk/debug/app-debug.apk
