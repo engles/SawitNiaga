@@ -28,6 +28,37 @@ class ApiService {
     return list.map((e) => Order.fromJson(e)).toList();
   }
 
+  Future<Order> createOrder({
+    required String customerName,
+    String storeName = '',
+    required String phone,
+    required String address,
+    required String paymentMethod,
+    String notes = '',
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/orders');
+    final res = await http
+        .post(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'customer_name': customerName,
+            'store_name': storeName,
+            'phone': phone,
+            'address': address,
+            'payment_method': paymentMethod,
+            'notes': notes,
+            'items': items,
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+    if (res.statusCode != 201 && res.statusCode != 200) {
+      throw Exception('Gagal membuat order (${res.statusCode})');
+    }
+    return Order.fromJson(jsonDecode(res.body));
+  }
+
   Future<Order> updateOrderStatus(int orderId, String newStatus) async {
     final uri = Uri.parse('$baseUrl/api/orders/$orderId/status');
     final res = await http
@@ -43,8 +74,19 @@ class ApiService {
     return Order.fromJson(jsonDecode(res.body));
   }
 
-  Future<OrderReport> fetchReports({String period = 'semua'}) async {
-    final uri = Uri.parse('$baseUrl/api/reports?period=$period');
+  Future<OrderReport> fetchReports({
+    String period = 'semua',
+    String? startDate,
+    String? endDate,
+  }) async {
+    final query = <String, String>{'period': period};
+    if (startDate != null && startDate.isNotEmpty) {
+      query['start_date'] = startDate;
+    }
+    if (endDate != null && endDate.isNotEmpty) {
+      query['end_date'] = endDate;
+    }
+    final uri = Uri.parse('$baseUrl/api/reports').replace(queryParameters: query);
     final res = await http.get(uri).timeout(const Duration(seconds: 10));
     if (res.statusCode != 200) {
       throw Exception('Gagal memuat laporan orderan');

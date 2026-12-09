@@ -5,7 +5,12 @@ import '../services/api_service.dart';
 
 class ProductsScreen extends StatefulWidget {
   final ApiService api;
-  const ProductsScreen({super.key, required this.api});
+  final bool isLoggedIn;
+  const ProductsScreen({
+    super.key,
+    required this.api,
+    required this.isLoggedIn,
+  });
 
   @override
   State<ProductsScreen> createState() => _ProductsScreenState();
@@ -294,6 +299,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF2E2E2E) : Colors.grey.shade200;
+    final subTextColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
@@ -315,7 +325,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         '${_products.length} Produk Aktif',
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                       ),
-                      if (_products.isNotEmpty)
+                      if (widget.isLoggedIn && _products.isNotEmpty)
                         TextButton.icon(
                           onPressed: _confirmDeleteAllProducts,
                           icon: const Icon(Icons.delete_sweep_outlined, size: 18, color: Color(0xFFDC2626)),
@@ -334,9 +344,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: cardBg,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: Colors.grey.shade200),
+                            border: Border.all(color: borderColor),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -349,7 +359,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                       children: [
                                         Text(
                                           '${p.category} · ${p.sku}',
-                                          style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                                          style: TextStyle(fontSize: 11, color: subTextColor),
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
@@ -358,7 +368,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                         ),
                                         Text(
                                           '${p.variant} · ${p.liters} Liter · Stok ${p.stock}',
-                                          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                                          style: TextStyle(fontSize: 12, color: subTextColor),
                                         ),
                                       ],
                                     ),
@@ -373,7 +383,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                       ),
                                       Text(
                                         'Beli ${_rupiah.format(p.buyPrice)}',
-                                        style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                                        style: TextStyle(fontSize: 11, color: subTextColor),
                                       ),
                                     ],
                                   ),
@@ -388,11 +398,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                     icon: const Icon(Icons.edit_outlined, size: 17),
                                     label: const Text('Edit'),
                                   ),
-                                  TextButton.icon(
-                                    onPressed: () => _confirmDeleteProduct(p),
-                                    icon: const Icon(Icons.delete_outline, size: 17, color: Color(0xFFDC2626)),
-                                    label: const Text('Hapus', style: TextStyle(color: Color(0xFFDC2626))),
-                                  ),
+                                  if (widget.isLoggedIn)
+                                    TextButton.icon(
+                                      onPressed: () => _confirmDeleteProduct(p),
+                                      icon: const Icon(Icons.delete_outline, size: 17, color: Color(0xFFDC2626)),
+                                      label: const Text('Hapus', style: TextStyle(color: Color(0xFFDC2626))),
+                                    ),
                                 ],
                               ),
                             ],

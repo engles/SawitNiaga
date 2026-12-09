@@ -5,7 +5,12 @@ import '../services/api_service.dart';
 
 class SetoranScreen extends StatefulWidget {
   final ApiService api;
-  const SetoranScreen({super.key, required this.api});
+  final bool isLoggedIn;
+  const SetoranScreen({
+    super.key,
+    required this.api,
+    required this.isLoggedIn,
+  });
 
   @override
   State<SetoranScreen> createState() => _SetoranScreenState();
@@ -16,6 +21,7 @@ class _SetoranScreenState extends State<SetoranScreen> {
   List<Setoran> _list = [];
   int _belumDisetor = 0;
   int _completedBuyAmount = 0;
+  int _totalSudahDisetor = 0;
   bool _loading = true;
 
   @override
@@ -37,6 +43,7 @@ class _SetoranScreenState extends State<SetoranScreen> {
         _list = results[0] as List<Setoran>;
         _belumDisetor = rep.belumDisetor;
         _completedBuyAmount = rep.completedBuyAmount;
+        _totalSudahDisetor = rep.totalSetoranVerified;
         _loading = false;
       });
     } catch (e) {
@@ -188,6 +195,12 @@ class _SetoranScreenState extends State<SetoranScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF2E2E2E) : Colors.grey.shade200;
+    final subTextColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+    final bodyTextColor = isDark ? Colors.grey.shade300 : Colors.grey.shade700;
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
@@ -222,6 +235,15 @@ class _SetoranScreenState extends State<SetoranScreen> {
                           'Total wajib setor order selesai: ${_rupiah.format(_completedBuyAmount)}',
                           style: const TextStyle(color: Colors.white60, fontSize: 12),
                         ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Total yang sudah disetor: ${_rupiah.format(_totalSudahDisetor)}',
+                          style: const TextStyle(
+                            color: Color(0xFF86EFAC),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -230,7 +252,7 @@ class _SetoranScreenState extends State<SetoranScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text('Riwayat Setoran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      if (_list.isNotEmpty)
+                      if (widget.isLoggedIn && _list.isNotEmpty)
                         TextButton.icon(
                           onPressed: _confirmClearAllSetoran,
                           icon: const Icon(Icons.delete_sweep_outlined, size: 18, color: Color(0xFFDC2626)),
@@ -251,9 +273,9 @@ class _SetoranScreenState extends State<SetoranScreen> {
                         margin: const EdgeInsets.only(bottom: 10),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: cardBg,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.grey.shade200),
+                          border: Border.all(color: borderColor),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -261,7 +283,7 @@ class _SetoranScreenState extends State<SetoranScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text('${s.depositCode} · ${s.depositDate}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                                Text('${s.depositCode} · ${s.depositDate}', style: TextStyle(fontSize: 12, color: subTextColor)),
                                 Text(
                                   isVerified ? 'TERVERIFIKASI' : 'MENUNGGU',
                                   style: TextStyle(
@@ -275,28 +297,31 @@ class _SetoranScreenState extends State<SetoranScreen> {
                             const SizedBox(height: 6),
                             Text(_rupiah.format(s.amount), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                             const SizedBox(height: 4),
-                            Text('${s.depositorName} · ${s.method}', style: TextStyle(color: Colors.grey.shade700)),
+                            Text('${s.depositorName} · ${s.method}', style: TextStyle(color: bodyTextColor)),
                             if (s.referenceNo.isNotEmpty)
-                              Text('Ref: ${s.referenceNo}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                if (!isVerified)
-                                  OutlinedButton(
-                                    onPressed: () async {
-                                      await widget.api.verifySetoran(s.id);
-                                      _loadData();
-                                    },
-                                    child: const Text('Verifikasi'),
-                                  ),
-                                const Spacer(),
-                                TextButton.icon(
-                                  onPressed: () => _confirmDeleteSetoran(s),
-                                  icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFDC2626)),
-                                  label: const Text('Hapus', style: TextStyle(color: Color(0xFFDC2626))),
-                                ),
-                              ],
-                            ),
+                              Text('Ref: ${s.referenceNo}', style: TextStyle(fontSize: 12, color: subTextColor)),
+                            if (!isVerified || widget.isLoggedIn) ...[
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  if (!isVerified)
+                                    OutlinedButton(
+                                      onPressed: () async {
+                                        await widget.api.verifySetoran(s.id);
+                                        _loadData();
+                                      },
+                                      child: const Text('Verifikasi'),
+                                    ),
+                                  const Spacer(),
+                                  if (widget.isLoggedIn)
+                                    TextButton.icon(
+                                      onPressed: () => _confirmDeleteSetoran(s),
+                                      icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFDC2626)),
+                                      label: const Text('Hapus', style: TextStyle(color: Color(0xFFDC2626))),
+                                    ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       );

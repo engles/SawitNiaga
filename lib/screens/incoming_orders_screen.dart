@@ -3,10 +3,19 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../utils/date_helper.dart';
+import '../utils/receipt_printer.dart';
 
 class IncomingOrdersScreen extends StatefulWidget {
   final ApiService api;
-  const IncomingOrdersScreen({super.key, required this.api});
+  final bool isLoggedIn;
+  final int refreshTrigger;
+  const IncomingOrdersScreen({
+    super.key,
+    required this.api,
+    required this.isLoggedIn,
+    this.refreshTrigger = 0,
+  });
 
   @override
   State<IncomingOrdersScreen> createState() => _IncomingOrdersScreenState();
@@ -33,6 +42,14 @@ class _IncomingOrdersScreenState extends State<IncomingOrdersScreen> {
     super.initState();
     _loadOrders();
     _pollTimer = Timer.periodic(const Duration(seconds: 10), (_) => _loadOrders(silent: true));
+  }
+
+  @override
+  void didUpdateWidget(covariant IncomingOrdersScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshTrigger != oldWidget.refreshTrigger) {
+      _loadOrders();
+    }
   }
 
   @override
@@ -82,6 +99,9 @@ class _IncomingOrdersScreenState extends State<IncomingOrdersScreen> {
   }
 
   void _showOrderDetail(Order order) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade700;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -91,98 +111,113 @@ class _IncomingOrdersScreenState extends State<IncomingOrdersScreen> {
       builder: (ctx) {
         return Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade400,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(order.orderCode, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  Text(order.status.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w700, color: _statusColor(order.status))),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text('${order.customerName} ${order.storeName.isNotEmpty ? "• ${order.storeName}" : ""}'),
-              Text('HP: ${order.phone} · ${order.paymentMethod}', style: TextStyle(color: Colors.grey.shade700)),
-              const SizedBox(height: 6),
-              Text(order.address, style: TextStyle(color: Colors.grey.shade700)),
-              if (order.notes.isNotEmpty) ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(order.orderCode, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    Text(order.status.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w700, color: _statusColor(order.status))),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  formatWibDateTime(order.createdAt),
+                  style: TextStyle(fontSize: 12, color: secondaryColor),
+                ),
+                const SizedBox(height: 8),
+                Text('${order.customerName} ${order.storeName.isNotEmpty ? "• ${order.storeName}" : ""}'),
+                Text('HP: ${order.phone} · ${order.paymentMethod}', style: TextStyle(color: secondaryColor)),
                 const SizedBox(height: 6),
-                Text('Catatan: ${order.notes}', style: const TextStyle(fontStyle: FontStyle.italic)),
+                Text(order.address, style: TextStyle(color: secondaryColor)),
+                if (order.notes.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text('Catatan: ${order.notes}', style: const TextStyle(fontStyle: FontStyle.italic)),
+                ],
+                const Divider(height: 24),
+                const Text('Rincian Produk', style: TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                ...order.items.map((item) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(child: Text('${item.productName} x${item.qty}')),
+                          Text(_rupiah.format(item.subtotal), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    )),
+                const Divider(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Total (${order.totalLiters} L)', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    Text(_rupiah.format(order.totalAmount), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (order.status == 'baru')
+                      FilledButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _changeStatus(order, 'diproses');
+                        },
+                        child: const Text('Proses Order'),
+                      ),
+                    if (order.status == 'diproses')
+                      FilledButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _changeStatus(order, 'dikirim');
+                        },
+                        child: const Text('Kirim Sekarang'),
+                      ),
+                    if (order.status == 'dikirim')
+                      FilledButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _changeStatus(order, 'selesai');
+                        },
+                        child: const Text('Tandai Selesai'),
+                      ),
+                    if (order.status != 'selesai' && order.status != 'dibatalkan')
+                      OutlinedButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _changeStatus(order, 'dibatalkan');
+                        },
+                        child: const Text('Batalkan'),
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        ReceiptPrinter.showReceiptPreview58mm(context, order);
+                      },
+                      icon: const Icon(Icons.print_outlined, size: 18),
+                      label: const Text('Cetak Nota 58mm'),
+                    ),
+                  ],
+                ),
               ],
-              const Divider(height: 24),
-              const Text('Rincian Produk', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              ...order.items.map((item) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(child: Text('${item.productName} x${item.qty}')),
-                        Text(_rupiah.format(item.subtotal), style: const TextStyle(fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                  )),
-              const Divider(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Total (${order.totalLiters} L)', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text(_rupiah.format(order.totalAmount), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (order.status == 'baru')
-                    FilledButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _changeStatus(order, 'diproses');
-                      },
-                      child: const Text('Proses Order'),
-                    ),
-                  if (order.status == 'diproses')
-                    FilledButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _changeStatus(order, 'dikirim');
-                      },
-                      child: const Text('Kirim Sekarang'),
-                    ),
-                  if (order.status == 'dikirim')
-                    FilledButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _changeStatus(order, 'selesai');
-                      },
-                      child: const Text('Tandai Selesai'),
-                    ),
-                  if (order.status != 'selesai' && order.status != 'dibatalkan')
-                    OutlinedButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _changeStatus(order, 'dibatalkan');
-                      },
-                      child: const Text('Batalkan'),
-                    ),
-                ],
-              ),
-            ],
+            ),
           ),
         );
       },
@@ -232,6 +267,11 @@ class _IncomingOrdersScreenState extends State<IncomingOrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF2E2E2E) : Colors.grey.shade200;
+    final subTextColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+
     return Column(
       children: [
         SizedBox(
@@ -262,11 +302,12 @@ class _IncomingOrdersScreenState extends State<IncomingOrdersScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text('${_orders.length} Order', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                TextButton.icon(
-                  onPressed: _confirmDeleteAllOrders,
-                  icon: const Icon(Icons.delete_sweep_outlined, size: 18, color: Color(0xFFDC2626)),
-                  label: const Text('Hapus Semua Order', style: TextStyle(color: Color(0xFFDC2626), fontSize: 12)),
-                ),
+                if (widget.isLoggedIn)
+                  TextButton.icon(
+                    onPressed: _confirmDeleteAllOrders,
+                    icon: const Icon(Icons.delete_sweep_outlined, size: 18, color: Color(0xFFDC2626)),
+                    label: const Text('Hapus Semua Order', style: TextStyle(color: Color(0xFFDC2626), fontSize: 12)),
+                  ),
               ],
             ),
           ),
@@ -311,9 +352,9 @@ class _IncomingOrdersScreenState extends State<IncomingOrdersScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.all(16),
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
+                                    color: cardBg,
                                     borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(color: Colors.grey.shade200),
+                                    border: Border.all(color: borderColor),
                                   ),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -332,6 +373,11 @@ class _IncomingOrdersScreenState extends State<IncomingOrdersScreen> {
                                           ),
                                         ],
                                       ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        formatWibDateTime(o.createdAt),
+                                        style: TextStyle(fontSize: 12, color: subTextColor),
+                                      ),
                                       const SizedBox(height: 6),
                                       Text(
                                         o.storeName.isNotEmpty ? '${o.customerName} (${o.storeName})' : o.customerName,
@@ -340,7 +386,7 @@ class _IncomingOrdersScreenState extends State<IncomingOrdersScreen> {
                                       const SizedBox(height: 4),
                                       Text(
                                         '${o.totalLiters} Liter · ${o.paymentMethod}',
-                                        style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                                        style: TextStyle(fontSize: 13, color: subTextColor),
                                       ),
                                       const SizedBox(height: 10),
                                       Row(

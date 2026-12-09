@@ -2,11 +2,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'models/models.dart';
 import 'screens/incoming_orders_screen.dart';
+import 'screens/order_form_sheet.dart';
 import 'screens/order_report_screen.dart';
 import 'screens/products_screen.dart';
 import 'screens/setoran_screen.dart';
 import 'services/api_service.dart';
 import 'services/notification_service.dart';
+import 'utils/date_helper.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,26 +16,58 @@ Future<void> main() async {
   runApp(const SawitNiagaApp());
 }
 
-class SawitNiagaApp extends StatelessWidget {
+class SawitNiagaApp extends StatefulWidget {
   const SawitNiagaApp({super.key});
+
+  @override
+  State<SawitNiagaApp> createState() => _SawitNiagaAppState();
+}
+
+class _SawitNiagaAppState extends State<SawitNiagaApp> {
+  ThemeMode _themeMode = ThemeMode.light;
+
+  void _toggleTheme() {
+    setState(() {
+      _themeMode =
+          _themeMode == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'SawitNiaga Admin',
       debugShowCheckedModeBanner: false,
+      themeMode: _themeMode,
       theme: ThemeData(
         useMaterial3: true,
+        brightness: Brightness.light,
         colorSchemeSeed: const Color(0xFFD97706),
         scaffoldBackgroundColor: const Color(0xFFFAFAF8),
       ),
-      home: const HomeShell(),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        colorSchemeSeed: const Color(0xFFD97706),
+        scaffoldBackgroundColor: const Color(0xFF121212),
+      ),
+      home: HomeShell(
+        themeMode: _themeMode,
+        onToggleTheme: _toggleTheme,
+      ),
     );
   }
 }
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  final ThemeMode themeMode;
+  final VoidCallback onToggleTheme;
+
+  const HomeShell({
+    super.key,
+    required this.themeMode,
+    required this.onToggleTheme,
+  });
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -45,6 +79,11 @@ class _HomeShellState extends State<HomeShell> {
   List<AppNotification> _notifications = [];
   int _lastSeenNotifId = 0;
   Timer? _notifTimer;
+
+  // Data user admin hanya di memori aplikasi (tanpa disimpan ke database)
+  bool _isLoggedIn = false;
+  String? _loggedInUser;
+  int _orderRefreshTrigger = 0;
 
   @override
   void initState() {
@@ -87,7 +126,126 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  void _openLoginDialog() {
+    final userCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    String? errorMsg;
+    bool obscure = true;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.login, size: 22),
+                SizedBox(width: 8),
+                Text('Login Admin'),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: userCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Username',
+                    hintText: 'admin',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: passCtrl,
+                  obscureText: obscure,
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    hintText: 'admin',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      onPressed: () => setDialogState(() => obscure = !obscure),
+                      icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                    ),
+                  ),
+                ),
+                if (errorMsg != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    errorMsg!,
+                    style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final u = userCtrl.text.trim();
+                  final p = passCtrl.text;
+                  if (u == 'admin' && p == 'admin') {
+                    setState(() {
+                      _isLoggedIn = true;
+                      _loggedInUser = u;
+                    });
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Login berhasil sebagai admin')),
+                    );
+                  } else {
+                    setDialogState(() {
+                      errorMsg = 'Username atau password salah (default: admin / admin)';
+                    });
+                  }
+                },
+                child: const Text('Masuk'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _logout() {
+    setState(() {
+      _isLoggedIn = false;
+      _loggedInUser = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Logout berhasil')),
+    );
+  }
+
+  void _openFormOrderSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => OrderFormSheet(
+        api: _api,
+        onOrderCreated: () {
+          setState(() => _orderRefreshTrigger++);
+          _pollNotifications(initial: true);
+        },
+      ),
+    );
+  }
+
   void _openNotificationsSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final readBg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    final unreadBg = isDark ? const Color(0xFF2D2410) : const Color(0xFFFFFBEB);
+    final readBorder = isDark ? const Color(0xFF2E2E2E) : Colors.grey.shade200;
+    final unreadBorder = isDark ? const Color(0xFF785A1A) : const Color(0xFFFDE68A);
+    final msgColor = isDark ? Colors.grey.shade300 : Colors.grey.shade700;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -136,10 +294,10 @@ class _HomeShellState extends State<HomeShell> {
                             return Container(
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: n.isRead ? Colors.white : const Color(0xFFFFFBEB),
+                                color: n.isRead ? readBg : unreadBg,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: n.isRead ? Colors.grey.shade200 : const Color(0xFFFDE68A),
+                                  color: n.isRead ? readBorder : unreadBorder,
                                 ),
                               ),
                               child: Column(
@@ -165,8 +323,15 @@ class _HomeShellState extends State<HomeShell> {
                                         ),
                                     ],
                                   ),
+                                  if (n.createdAt.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      formatWibDateTime(n.createdAt),
+                                      style: TextStyle(fontSize: 11, color: msgColor),
+                                    ),
+                                  ],
                                   const SizedBox(height: 4),
-                                  Text(n.message, style: TextStyle(color: Colors.grey.shade700)),
+                                  Text(n.message, style: TextStyle(color: msgColor)),
                                 ],
                               ),
                             );
@@ -213,20 +378,26 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final appBarBg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
     final titles = ['Orderan Masuk', 'Laporan Orderan', 'Menu Setoran', 'Produk Minyak'];
     final screens = [
-      IncomingOrdersScreen(api: _api),
+      IncomingOrdersScreen(
+        api: _api,
+        isLoggedIn: _isLoggedIn,
+        refreshTrigger: _orderRefreshTrigger,
+      ),
       OrderReportScreen(api: _api),
-      SetoranScreen(api: _api),
-      ProductsScreen(api: _api),
+      SetoranScreen(api: _api, isLoggedIn: _isLoggedIn),
+      ProductsScreen(api: _api, isLoggedIn: _isLoggedIn),
     ];
     final unreadCount = _notifications.where((n) => !n.isRead).length;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(titles[_tabIndex], style: const TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        backgroundColor: appBarBg,
+        surfaceTintColor: appBarBg,
         actions: [
           IconButton(
             tooltip: 'Notifikasi Orderan',
@@ -241,6 +412,64 @@ class _HomeShellState extends State<HomeShell> {
             tooltip: 'Pengaturan Server Flask',
             icon: const Icon(Icons.dns_outlined),
             onPressed: _openServerConfigDialog,
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'Menu Opsi',
+            icon: const Icon(Icons.more_vert),
+            onSelected: (value) {
+              if (value == 'form_order') {
+                _openFormOrderSheet();
+              } else if (value == 'auth') {
+                if (_isLoggedIn) {
+                  _logout();
+                } else {
+                  _openLoginDialog();
+                }
+              } else if (value == 'theme') {
+                widget.onToggleTheme();
+              }
+            },
+            itemBuilder: (ctx) => [
+              const PopupMenuItem<String>(
+                value: 'form_order',
+                child: Row(
+                  children: [
+                    Icon(Icons.add_shopping_cart_outlined, size: 20),
+                    SizedBox(width: 10),
+                    Text('Form Order'),
+                  ],
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'auth',
+                child: Row(
+                  children: [
+                    Icon(_isLoggedIn ? Icons.logout : Icons.login, size: 20),
+                    const SizedBox(width: 10),
+                    Text(_isLoggedIn ? 'Logout (${_loggedInUser ?? 'admin'})' : 'Login Admin'),
+                  ],
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'theme',
+                child: Row(
+                  children: [
+                    Icon(
+                      widget.themeMode == ThemeMode.dark
+                          ? Icons.light_mode_outlined
+                          : Icons.dark_mode_outlined,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      widget.themeMode == ThemeMode.dark
+                          ? 'Tema Terang'
+                          : 'Tema Gelap',
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
