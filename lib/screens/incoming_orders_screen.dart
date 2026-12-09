@@ -214,6 +214,19 @@ class _IncomingOrdersScreenState extends State<IncomingOrdersScreen> {
                       icon: const Icon(Icons.print_outlined, size: 18),
                       label: const Text('Cetak Nota 58mm'),
                     ),
+                    if (widget.isLoggedIn)
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _confirmDeleteOrder(order);
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFDC2626),
+                          side: const BorderSide(color: Color(0xFFDC2626)),
+                        ),
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                        label: const Text('Hapus Order'),
+                      ),
                   ],
                 ),
               ],
@@ -236,6 +249,39 @@ class _IncomingOrdersScreenState extends State<IncomingOrdersScreen> {
         return const Color(0xFF16A34A);
       default:
         return const Color(0xFFDC2626);
+    }
+  }
+
+  Future<void> _confirmDeleteOrder(Order order) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Order?'),
+        content: Text('Hapus order ${order.orderCode} (${order.customerName}) secara permanen?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      try {
+        await widget.api.deleteOrder(order.id);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Order ${order.orderCode} berhasil dihapus')),
+        );
+        _loadOrders();
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal menghapus order: $e')),
+        );
+      }
     }
   }
 
@@ -399,6 +445,19 @@ class _IncomingOrdersScreenState extends State<IncomingOrdersScreen> {
                                           const Text('Ketuk untuk proses →', style: TextStyle(fontSize: 12, color: Color(0xFFB45309))),
                                         ],
                                       ),
+                                      if (widget.isLoggedIn) ...[
+                                        const SizedBox(height: 6),
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.end,
+                                          children: [
+                                            TextButton.icon(
+                                              onPressed: () => _confirmDeleteOrder(o),
+                                              icon: const Icon(Icons.delete_outline, size: 17, color: Color(0xFFDC2626)),
+                                              label: const Text('Hapus', style: TextStyle(color: Color(0xFFDC2626))),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),

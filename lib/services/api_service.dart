@@ -295,6 +295,14 @@ class ApiService {
     }
   }
 
+  Future<void> deleteOrder(int orderId) async {
+    final uri = Uri.parse('$baseUrl/api/orders/$orderId');
+    final res = await http.delete(uri).timeout(const Duration(seconds: 10));
+    if (res.statusCode != 200 && res.statusCode != 204) {
+      throw Exception('Gagal menghapus order (${res.statusCode})');
+    }
+  }
+
   Future<void> deleteAllOrders() async {
     final uri = Uri.parse('$baseUrl/api/orders');
     final res = await http.delete(uri).timeout(const Duration(seconds: 10));
