@@ -37,12 +37,6 @@ DEFAULT_PROGUARD_RULES = """# SawitNiaga Admin ProGuard / R8 rules for Release A
 -keep class io.flutter.plugins.sharedpreferences.** { *; }
 -dontwarn io.flutter.plugins.sharedpreferences.**
 -keep class androidx.datastore.** { *; }
--keep class dev.fluttercommunity.workmanager.** { *; }
--keep class androidx.work.** { *; }
--dontwarn androidx.work.**
--keepclassmembers class * extends androidx.work.Worker {
-    <init>(android.content.Context, androidx.work.WorkerParameters);
-}
 """
 
 

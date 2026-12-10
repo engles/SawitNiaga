@@ -15,7 +15,6 @@ Future<void> main() async {
   await NotificationService.init();
   final api = ApiService();
   await api.loadSavedSettings();
-  await NotificationService.registerBackgroundWorker();
   runApp(SawitNiagaApp(api: api));
 }
 
