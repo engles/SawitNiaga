@@ -21,6 +21,13 @@ PROGUARD_PATH = os.path.join(ROOT, "android", "app", "proguard-rules.pro")
 BACKUP_PROGUARD = os.path.join(ROOT, ".proguard-rules.pro.bak")
 
 DEFAULT_PROGUARD_RULES = """# SawitNiaga Admin ProGuard / R8 rules for Release APK
+-keep class io.flutter.plugin.** { *; }
+-keep class io.flutter.app.** { *; }
+-keep class io.flutter.view.** { *; }
+-keep class net.nfet.flutter.printing.** { *; }
+-keepclasseswithmembernames class net.nfet.flutter.printing.** {
+    native <methods>;
+}
 -keepattributes Signature
 -keepattributes *Annotation*
 -dontwarn sun.misc.**
@@ -40,6 +47,9 @@ DEFAULT_PROGUARD_RULES = """# SawitNiaga Admin ProGuard / R8 rules for Release A
 -keep class dev.fluttercommunity.workmanager.** { *; }
 -keep class androidx.work.** { *; }
 -dontwarn androidx.work.**
+-keepclassmembers class * extends androidx.work.ListenableWorker {
+    <init>(android.content.Context, androidx.work.WorkerParameters);
+}
 -keepclassmembers class * extends androidx.work.Worker {
     <init>(android.content.Context, androidx.work.WorkerParameters);
 }
@@ -102,12 +112,28 @@ def patch_kts(path: str):
     with open(path, "r", encoding="utf-8") as f:
         text = f.read()
 
+    def _replace_compile_sdk_kts(match: re.Match) -> str:
+        val = match.group(1)
+        if val == "flutter.compileSdkVersion":
+            return "compileSdk = maxOf(flutter.compileSdkVersion, 36)"
+        return f"compileSdk = {max(int(val), 36)}"
+
+    def _replace_min_sdk_kts(match: re.Match) -> str:
+        val = match.group(1)
+        if val == "flutter.minSdkVersion":
+            return "minSdk = maxOf(flutter.minSdkVersion, 24)"
+        return f"minSdk = {max(int(val), 24)}"
+
     text = re.sub(
-        r"compileSdk\s*=\s*(?:flutter\.compileSdkVersion|\d+)",
-        "compileSdk = 36",
+        r"compileSdk\s*=\s*(flutter\.compileSdkVersion|\d+)",
+        _replace_compile_sdk_kts,
         text,
     )
-    text = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 21", text)
+    text = re.sub(
+        r"minSdk\s*=\s*(flutter\.minSdkVersion|\d+)",
+        _replace_min_sdk_kts,
+        text,
+    )
 
     if "multiDexEnabled" not in text:
         text = re.sub(
@@ -125,9 +151,10 @@ def patch_kts(path: str):
             count=1,
         )
 
-    if "proguard-rules.pro" not in text and re.search(r"buildTypes\s*\{[\s\S]*?release\s*\{", text):
+    release_pattern = r'(buildTypes\s*\{[\s\S]*?(?:release|getByName\("release"\))\s*\{)'
+    if "proguard-rules.pro" not in text and re.search(release_pattern, text):
         text = re.sub(
-            r"(buildTypes\s*\{[\s\S]*?release\s*\{)",
+            release_pattern,
             r'\1\n            isMinifyEnabled = true\n            isShrinkResources = true\n            proguardFiles(\n                getDefaultProguardFile("proguard-android-optimize.txt"),\n                "proguard-rules.pro",\n            )',
             text,
             count=1,
@@ -137,12 +164,12 @@ def patch_kts(path: str):
         if re.search(r"dependencies\s*\{", text):
             text = re.sub(
                 r"(dependencies\s*\{)",
-                r'\1\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
+                r'\1\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")',
                 text,
                 count=1,
             )
         else:
-            text += '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+            text += '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n}\n'
 
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
@@ -153,18 +180,38 @@ def patch_groovy(path: str):
     with open(path, "r", encoding="utf-8") as f:
         text = f.read()
 
+    def _replace_compile_sdk_groovy(match: re.Match) -> str:
+        val = match.group(1)
+        if val == "flutter.compileSdkVersion":
+            return "compileSdk Math.max(flutter.compileSdkVersion, 36)"
+        return f"compileSdk {max(int(val), 36)}"
+
+    def _replace_min_sdk_groovy(match: re.Match) -> str:
+        val = match.group(1)
+        if val == "flutter.minSdkVersion":
+            return "minSdk Math.max(flutter.minSdkVersion, 24)"
+        return f"minSdk {max(int(val), 24)}"
+
     text = re.sub(
-        r"compileSdkVersion\s+(?:flutter\.compileSdkVersion|\d+)",
-        "compileSdkVersion 36",
+        r"compileSdkVersion\s+(flutter\.compileSdkVersion|\d+)",
+        _replace_compile_sdk_groovy,
         text,
     )
     text = re.sub(
-        r"compileSdk\s*=?\s*(?:flutter\.compileSdkVersion|\d+)",
-        "compileSdk 36",
+        r"compileSdk\s*=?\s*(flutter\.compileSdkVersion|\d+)",
+        _replace_compile_sdk_groovy,
         text,
     )
-    text = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 21", text)
-    text = re.sub(r"minSdk\s*=?\s*flutter\.minSdkVersion", "minSdk 21", text)
+    text = re.sub(
+        r"minSdkVersion\s+(flutter\.minSdkVersion|\d+)",
+        _replace_min_sdk_groovy,
+        text,
+    )
+    text = re.sub(
+        r"minSdk\s*=?\s*(flutter\.minSdkVersion|\d+)",
+        _replace_min_sdk_groovy,
+        text,
+    )
 
     if "multiDexEnabled" not in text:
         text = re.sub(
@@ -194,12 +241,12 @@ def patch_groovy(path: str):
         if re.search(r"dependencies\s*\{", text):
             text = re.sub(
                 r"(dependencies\s*\{)",
-                r"\1\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'",
+                r"\1\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'",
                 text,
                 count=1,
             )
         else:
-            text += "\n\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+            text += "\n\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'\n}\n"
 
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)

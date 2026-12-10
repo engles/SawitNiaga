@@ -43,6 +43,9 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
 
+      - name: Analyze Dart code
+        run: flutter analyze --no-fatal-infos
+
       - name: Build Debug & Release APK
         env:
           INPUT_URL: ${{ github.event.inputs.api_base_url }}
