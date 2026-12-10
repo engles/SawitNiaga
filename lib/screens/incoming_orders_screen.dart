@@ -209,7 +209,11 @@ class _IncomingOrdersScreenState extends State<IncomingOrdersScreen> {
                     OutlinedButton.icon(
                       onPressed: () {
                         Navigator.pop(ctx);
-                        ReceiptPrinter.showReceiptPreview58mm(context, order);
+                        ReceiptPrinter.showReceiptPreview58mm(
+                          context,
+                          order,
+                          reportTitle: widget.api.printTitle,
+                        );
                       },
                       icon: const Icon(Icons.print_outlined, size: 18),
                       label: const Text('Cetak Nota 58mm'),

@@ -5,6 +5,11 @@ import '../models/models.dart';
 
 class ApiService {
   static const String _prefBaseUrlKey = 'flask_api_base_url';
+  static const String _prefPrintTitleKey = 'print_report_title';
+  static const String _prefLastNotifIdKey = 'last_seen_notification_id';
+  static const String _prefReadNotifIdsKey = 'locally_read_notification_ids';
+  static const String defaultPrintTitle = 'SAWITNIAGA';
+
   static const String _envBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'http://10.0.2.2:5000',
@@ -16,6 +21,7 @@ class ApiService {
   // Bisa di-override saat build APK via --dart-define=API_BASE_URL=https://username.pythonanywhere.com
   // atau diubah langsung di aplikasi lewat tombol Pengaturan Server (disimpan permanen di DataStore)
   String baseUrl;
+  String printTitle = defaultPrintTitle;
 
   ApiService({String? baseUrl})
       : baseUrl = (baseUrl != null && baseUrl.isNotEmpty)
@@ -26,10 +32,20 @@ class ApiService {
       _envBaseUrl.isNotEmpty ? _envBaseUrl : 'http://10.0.2.2:5000';
 
   Future<void> loadSavedBaseUrl() async {
+    await loadSavedSettings();
+  }
+
+  Future<void> loadSavedSettings() async {
     try {
-      final saved = await _prefs.getString(_prefBaseUrlKey);
-      if (saved != null && saved.trim().isNotEmpty) {
-        baseUrl = saved.trim().replaceAll(RegExp(r'/+$'), '');
+      final savedUrl = await _prefs.getString(_prefBaseUrlKey);
+      if (savedUrl != null && savedUrl.trim().isNotEmpty) {
+        baseUrl = savedUrl.trim().replaceAll(RegExp(r'/+$'), '');
+      }
+      final savedTitle = await _prefs.getString(_prefPrintTitleKey);
+      if (savedTitle != null && savedTitle.trim().isNotEmpty) {
+        printTitle = savedTitle.trim();
+      } else {
+        printTitle = defaultPrintTitle;
       }
     } catch (_) {
       // Gunakan default jika DataStore belum tersedia
@@ -45,6 +61,51 @@ class ApiService {
       baseUrl = cleaned;
       await _prefs.setString(_prefBaseUrlKey, cleaned);
     }
+  }
+
+  Future<void> savePrintTitle(String rawTitle) async {
+    final cleaned = rawTitle.trim();
+    if (cleaned.isEmpty) {
+      printTitle = defaultPrintTitle;
+      await _prefs.remove(_prefPrintTitleKey);
+    } else {
+      printTitle = cleaned;
+      await _prefs.setString(_prefPrintTitleKey, cleaned);
+    }
+  }
+
+  Future<int> getLastSeenNotificationId() async {
+    try {
+      return await _prefs.getInt(_prefLastNotifIdKey) ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<void> saveLastSeenNotificationId(int id) async {
+    try {
+      await _prefs.setInt(_prefLastNotifIdKey, id);
+    } catch (_) {}
+  }
+
+  Future<Set<int>> getLocallyReadNotificationIds() async {
+    try {
+      final raw = await _prefs.getStringList(_prefReadNotifIdsKey) ?? const [];
+      return raw.map((e) => int.tryParse(e)).whereType<int>().toSet();
+    } catch (_) {
+      return <int>{};
+    }
+  }
+
+  Future<void> addLocallyReadNotificationId(int id) async {
+    try {
+      final raw = await _prefs.getStringList(_prefReadNotifIdsKey) ?? const [];
+      final updated = <String>[...raw.where((e) => e != '$id'), '$id'];
+      final trimmed = updated.length > 200
+          ? updated.sublist(updated.length - 200)
+          : updated;
+      await _prefs.setStringList(_prefReadNotifIdsKey, trimmed);
+    } catch (_) {}
   }
 
   Future<List<Order>> fetchOrders({String status = 'semua'}) async {
@@ -222,6 +283,16 @@ class ApiService {
     }
     final List<dynamic> list = jsonDecode(res.body);
     return list.map((e) => AppNotification.fromJson(e)).toList();
+  }
+
+  Future<void> markNotificationRead(int notificationId) async {
+    await addLocallyReadNotificationId(notificationId);
+    try {
+      final uri = Uri.parse('$baseUrl/api/notifications/$notificationId/read');
+      await http.patch(uri).timeout(const Duration(seconds: 6));
+    } catch (_) {
+      // Tetap tersimpan terbaca di DataStore jika server belum memiliki endpoint per-item
+    }
   }
 
   Future<void> markAllNotificationsRead() async {

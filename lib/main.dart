@@ -14,7 +14,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await NotificationService.init();
   final api = ApiService();
-  await api.loadSavedBaseUrl();
+  await api.loadSavedSettings();
+  await NotificationService.registerBackgroundWorker();
   runApp(SawitNiagaApp(api: api));
 }
 
@@ -84,6 +85,7 @@ class _HomeShellState extends State<HomeShell> {
   ApiService get _api => widget.api;
   int _tabIndex = 0;
   List<AppNotification> _notifications = [];
+  Set<int> _locallyReadNotifIds = {};
   int _lastSeenNotifId = 0;
   Timer? _notifTimer;
 
@@ -109,12 +111,30 @@ class _HomeShellState extends State<HomeShell> {
     super.dispose();
   }
 
+  bool _isNotifRead(AppNotification n) =>
+      n.isRead || _locallyReadNotifIds.contains(n.id);
+
   Future<void> _pollNotifications({bool initial = false}) async {
     try {
-      final list = await _api.fetchNotifications();
+      final results = await Future.wait([
+        _api.fetchNotifications(),
+        _api.getLocallyReadNotificationIds(),
+        _api.getLastSeenNotificationId(),
+      ]);
       if (!mounted) return;
+      final list = results[0] as List<AppNotification>;
+      final localRead = results[1] as Set<int>;
+      final savedLastSeen = results[2] as int;
+      final effectiveLastSeen =
+          _lastSeenNotifId > savedLastSeen ? _lastSeenNotifId : savedLastSeen;
+
       if (!initial && list.isNotEmpty) {
-        final newer = list.where((n) => n.id > _lastSeenNotifId && !n.isRead);
+        final newer = list.where(
+          (n) =>
+              n.id > effectiveLastSeen &&
+              !n.isRead &&
+              !localRead.contains(n.id),
+        );
         for (final n in newer) {
           await NotificationService.showOrderAlert(
             id: n.id,
@@ -123,11 +143,20 @@ class _HomeShellState extends State<HomeShell> {
           );
         }
       }
+
+      int nextLastSeen = effectiveLastSeen;
+      if (list.isNotEmpty) {
+        final maxId = list.map((e) => e.id).reduce((a, b) => a > b ? a : b);
+        if (maxId > nextLastSeen) {
+          nextLastSeen = maxId;
+          await _api.saveLastSeenNotificationId(nextLastSeen);
+        }
+      }
+      if (!mounted) return;
       setState(() {
         _notifications = list;
-        if (list.isNotEmpty) {
-          _lastSeenNotifId = list.map((e) => e.id).reduce((a, b) => a > b ? a : b);
-        }
+        _locallyReadNotifIds = localRead;
+        _lastSeenNotifId = nextLastSeen;
       });
     } catch (_) {
       // Abaikan error jaringan sementara saat polling latar belakang
@@ -261,96 +290,179 @@ class _HomeShellState extends State<HomeShell> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
-        return DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.65,
-          maxChildSize: 0.9,
-          builder: (ctx, scrollCtrl) {
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Notifikasi Masuk',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.65,
+              maxChildSize: 0.9,
+              builder: (ctx, scrollCtrl) {
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Notifikasi Masuk',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          ),
+                          TextButton(
+                            onPressed: () async {
+                              for (final n in _notifications) {
+                                await _api.addLocallyReadNotificationId(n.id);
+                              }
+                              try {
+                                await _api.markAllNotificationsRead();
+                              } catch (_) {}
+                              await _pollNotifications(initial: true);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            },
+                            child: const Text('Tandai Dibaca'),
+                          ),
+                        ],
                       ),
-                      TextButton(
-                        onPressed: () async {
-                          await _api.markAllNotificationsRead();
-                          await _pollNotifications(initial: true);
-                          if (ctx.mounted) Navigator.pop(ctx);
-                        },
-                        child: const Text('Tandai Dibaca'),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-                Expanded(
-                  child: _notifications.isEmpty
-                      ? const Center(child: Text('Belum ada notifikasi.'))
-                      : ListView.separated(
-                          controller: scrollCtrl,
-                          padding: const EdgeInsets.all(16),
-                          itemCount: _notifications.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 10),
-                          itemBuilder: (_, idx) {
-                            final n = _notifications[idx];
-                            return Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: n.isRead ? readBg : unreadBg,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: n.isRead ? readBorder : unreadBorder,
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          n.title,
-                                          style: const TextStyle(fontWeight: FontWeight.bold),
-                                        ),
+                    ),
+                    const Divider(height: 1),
+                    Expanded(
+                      child: _notifications.isEmpty
+                          ? const Center(child: Text('Belum ada notifikasi.'))
+                          : ListView.separated(
+                              controller: scrollCtrl,
+                              padding: const EdgeInsets.all(16),
+                              itemCount: _notifications.length,
+                              separatorBuilder: (_, __) => const SizedBox(height: 10),
+                              itemBuilder: (_, idx) {
+                                final n = _notifications[idx];
+                                final isRead = _isNotifRead(n);
+                                return InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () async {
+                                    if (!isRead) {
+                                      setSheetState(() {
+                                        _locallyReadNotifIds = {
+                                          ..._locallyReadNotifIds,
+                                          n.id,
+                                        };
+                                      });
+                                      if (mounted) {
+                                        setState(() {
+                                          _locallyReadNotifIds = {
+                                            ..._locallyReadNotifIds,
+                                            n.id,
+                                          };
+                                        });
+                                      }
+                                      await _api.markNotificationRead(n.id);
+                                      await _pollNotifications(initial: true);
+                                      if (ctx.mounted) {
+                                        setSheetState(() {});
+                                      }
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: isRead ? readBg : unreadBg,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: isRead ? readBorder : unreadBorder,
                                       ),
-                                      if (!n.isRead)
-                                        const Text(
-                                          'BARU',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                            color: Color(0xFFB45309),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  if (n.createdAt.isNotEmpty) ...[
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      formatWibDateTime(n.createdAt),
-                                      style: TextStyle(fontSize: 11, color: msgColor),
                                     ),
-                                  ],
-                                  const SizedBox(height: 4),
-                                  Text(n.message, style: TextStyle(color: msgColor)),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ],
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                n.title,
+                                                style: TextStyle(
+                                                  fontWeight: isRead
+                                                      ? FontWeight.w600
+                                                      : FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                            if (!isRead)
+                                              const Text(
+                                                'BARU',
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Color(0xFFB45309),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        if (n.createdAt.isNotEmpty) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            formatWibDateTime(n.createdAt),
+                                            style: TextStyle(fontSize: 11, color: msgColor),
+                                          ),
+                                        ],
+                                        const SizedBox(height: 4),
+                                        Text(n.message, style: TextStyle(color: msgColor)),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                );
+              },
             );
           },
         );
       },
+    );
+  }
+
+  void _openEditPrintTitleDialog() {
+    final ctrl = TextEditingController(text: _api.printTitle);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Judul Print Report'),
+        content: TextField(
+          controller: ctrl,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(
+            hintText: ApiService.defaultPrintTitle,
+            labelText: 'Judul Nota / Laporan 58mm',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => ctrl.text = ApiService.defaultPrintTitle,
+            child: const Text('Default'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              await _api.savePrintTitle(ctrl.text);
+              if (!mounted) return;
+              setState(() {
+                _serverVersion++;
+              });
+              if (ctx.mounted) Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Judul print disimpan: ${_api.printTitle}')),
+              );
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -416,7 +528,7 @@ class _HomeShellState extends State<HomeShell> {
         isLoggedIn: _isLoggedIn,
       ),
     ];
-    final unreadCount = _notifications.where((n) => !n.isRead).length;
+    final unreadCount = _notifications.where((n) => !_isNotifRead(n)).length;
 
     return Scaffold(
       appBar: AppBar(
@@ -444,14 +556,16 @@ class _HomeShellState extends State<HomeShell> {
             onSelected: (value) {
               if (value == 'form_order') {
                 _openFormOrderSheet();
+              } else if (value == 'edit_print_title') {
+                _openEditPrintTitleDialog();
+              } else if (value == 'theme') {
+                widget.onToggleTheme();
               } else if (value == 'auth') {
                 if (_isLoggedIn) {
                   _logout();
                 } else {
                   _openLoginDialog();
                 }
-              } else if (value == 'theme') {
-                widget.onToggleTheme();
               }
             },
             itemBuilder: (ctx) => [
@@ -465,13 +579,13 @@ class _HomeShellState extends State<HomeShell> {
                   ],
                 ),
               ),
-              PopupMenuItem<String>(
-                value: 'auth',
+              const PopupMenuItem<String>(
+                value: 'edit_print_title',
                 child: Row(
                   children: [
-                    Icon(_isLoggedIn ? Icons.logout : Icons.login, size: 20),
-                    const SizedBox(width: 10),
-                    Text(_isLoggedIn ? 'Logout (${_loggedInUser ?? 'admin'})' : 'Login Admin'),
+                    Icon(Icons.edit_note_outlined, size: 20),
+                    SizedBox(width: 10),
+                    Text('Edit Judul Print'),
                   ],
                 ),
               ),
@@ -491,6 +605,17 @@ class _HomeShellState extends State<HomeShell> {
                           ? 'Tema Terang'
                           : 'Tema Gelap',
                     ),
+                  ],
+                ),
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem<String>(
+                value: 'auth',
+                child: Row(
+                  children: [
+                    Icon(_isLoggedIn ? Icons.logout : Icons.login, size: 20),
+                    const SizedBox(width: 10),
+                    Text(_isLoggedIn ? 'Logout (${_loggedInUser ?? 'admin'})' : 'Login Admin'),
                   ],
                 ),
               ),

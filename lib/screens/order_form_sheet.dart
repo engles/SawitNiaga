@@ -195,7 +195,11 @@ class _OrderFormSheetState extends State<OrderFormSheet> {
       );
       return;
     }
-    ReceiptPrinter.showReceiptPreview58mm(context, order);
+    ReceiptPrinter.showReceiptPreview58mm(
+      context,
+      order,
+      reportTitle: widget.api.printTitle,
+    );
   }
 
   @override

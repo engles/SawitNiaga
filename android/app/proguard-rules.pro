@@ -19,3 +19,11 @@
 -keep class io.flutter.plugins.sharedpreferences.** { *; }
 -dontwarn io.flutter.plugins.sharedpreferences.**
 -keep class androidx.datastore.** { *; }
+
+# WorkManager (background notifications)
+-keep class dev.fluttercommunity.workmanager.** { *; }
+-keep class androidx.work.** { *; }
+-dontwarn androidx.work.**
+-keepclassmembers class * extends androidx.work.Worker {
+    <init>(android.content.Context, androidx.work.WorkerParameters);
+}

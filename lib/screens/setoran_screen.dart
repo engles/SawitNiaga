@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../utils/date_helper.dart';
+import '../utils/receipt_printer.dart';
 
 class _OrderSetoranItem {
   final Order order;
@@ -341,6 +342,23 @@ class _SetoranScreenState extends State<SetoranScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () => ReceiptPrinter.showSetoranSummaryPreview58mm(
+                            context,
+                            belumDisetor: _belumDisetor,
+                            completedBuyAmount: _completedBuyAmount,
+                            totalSudahDisetor: _totalSudahDisetor,
+                            recentList: _list,
+                            reportTitle: widget.api.printTitle,
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white38),
+                          ),
+                          icon: const Icon(Icons.print_outlined, size: 18),
+                          label: const Text('Cetak Rekap 58mm'),
+                        ),
                       ],
                     ),
                   ),
@@ -578,29 +596,38 @@ class _SetoranScreenState extends State<SetoranScreen> {
                                 Text('Ref: ${s.referenceNo}', style: TextStyle(fontSize: 12, color: subTextColor)),
                               if (s.notes.isNotEmpty)
                                 Text('Catatan: ${s.notes}', style: TextStyle(fontSize: 12, color: subTextColor)),
-                              if (!isVerified || widget.isLoggedIn) ...[
-                                const SizedBox(height: 10),
-                                Row(
-                                  children: [
-                                    if (!isVerified)
-                                      OutlinedButton(
-                                        onPressed: () async {
-                                          await widget.api.verifySetoran(s.id);
-                                          if (!mounted) return;
-                                          _loadData();
-                                        },
-                                        child: const Text('Verifikasi'),
-                                      ),
-                                    const Spacer(),
-                                    if (widget.isLoggedIn)
-                                      TextButton.icon(
-                                        onPressed: () => _confirmDeleteSetoran(s),
-                                        icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFDC2626)),
-                                        label: const Text('Hapus', style: TextStyle(color: Color(0xFFDC2626))),
-                                      ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  if (!isVerified) ...[
+                                    OutlinedButton(
+                                      onPressed: () async {
+                                        await widget.api.verifySetoran(s.id);
+                                        if (!mounted) return;
+                                        _loadData();
+                                      },
+                                      child: const Text('Verifikasi'),
+                                    ),
+                                    const SizedBox(width: 8),
                                   ],
-                                ),
-                              ],
+                                  OutlinedButton.icon(
+                                    onPressed: () => ReceiptPrinter.showSetoranPreview58mm(
+                                      context,
+                                      s,
+                                      reportTitle: widget.api.printTitle,
+                                    ),
+                                    icon: const Icon(Icons.print_outlined, size: 17),
+                                    label: const Text('Cetak 58mm'),
+                                  ),
+                                  const Spacer(),
+                                  if (widget.isLoggedIn)
+                                    TextButton.icon(
+                                      onPressed: () => _confirmDeleteSetoran(s),
+                                      icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFDC2626)),
+                                      label: const Text('Hapus', style: TextStyle(color: Color(0xFFDC2626))),
+                                    ),
+                                ],
+                              ),
                             ],
                           ),
                         );
