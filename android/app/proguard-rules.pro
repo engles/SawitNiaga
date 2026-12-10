@@ -1,16 +1,5 @@
 # SawitNiaga Admin ProGuard / R8 rules for Release APK
 
-# Flutter core & plugins
--keep class io.flutter.plugin.** { *; }
--keep class io.flutter.app.** { *; }
--keep class io.flutter.view.** { *; }
-
-# printing (net.nfet.flutter.printing)
--keep class net.nfet.flutter.printing.** { *; }
--keepclasseswithmembernames class net.nfet.flutter.printing.** {
-    native <methods>;
-}
-
 # flutter_local_notifications (Gson reflection)
 -keepattributes Signature
 -keepattributes *Annotation*
@@ -35,9 +24,6 @@
 -keep class dev.fluttercommunity.workmanager.** { *; }
 -keep class androidx.work.** { *; }
 -dontwarn androidx.work.**
--keepclassmembers class * extends androidx.work.ListenableWorker {
-    <init>(android.content.Context, androidx.work.WorkerParameters);
-}
 -keepclassmembers class * extends androidx.work.Worker {
     <init>(android.content.Context, androidx.work.WorkerParameters);
 }
