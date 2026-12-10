@@ -32,6 +32,12 @@ class SetoranScreen extends StatefulWidget {
 
 class _SetoranScreenState extends State<SetoranScreen> {
   final NumberFormat _rupiah = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
+  String _period = 'semua';
+  DateTimeRange? _dateRange;
+  List<Setoran> _allSetoran = [];
+  List<Order> _allOrders = [];
+  OrderReport? _backendAllReport;
+
   List<Setoran> _list = [];
   List<_OrderSetoranItem> _orderSetoranList = [];
   int _belumDisetor = 0;
@@ -41,10 +47,162 @@ class _SetoranScreenState extends State<SetoranScreen> {
   String _orderStatusFilter = 'selesai';
   bool _loading = true;
 
+  final List<Map<String, String>> _periods = const [
+    {'key': 'hari_ini', 'label': 'Hari Ini'},
+    {'key': 'minggu_ini', 'label': '7 Hari'},
+    {'key': 'bulan_ini', 'label': 'Bulan Ini'},
+    {'key': 'semua', 'label': 'Semua'},
+  ];
+
   @override
   void initState() {
     super.initState();
     _loadData();
+  }
+
+  bool _isWithinFilter(String rawDate) {
+    final wib = parseToUtcPlus7(rawDate);
+    if (wib == null) return _dateRange == null && _period == 'semua';
+
+    if (_dateRange != null) {
+      final start = DateTime(
+        _dateRange!.start.year,
+        _dateRange!.start.month,
+        _dateRange!.start.day,
+      );
+      final end = DateTime(
+        _dateRange!.end.year,
+        _dateRange!.end.month,
+        _dateRange!.end.day,
+        23,
+        59,
+        59,
+        999,
+      );
+      return !wib.isBefore(start) && !wib.isAfter(end);
+    }
+
+    if (_period == 'semua') return true;
+    final nowWib = DateTime.now().toUtc().add(const Duration(hours: 7));
+    final startOfToday = DateTime(nowWib.year, nowWib.month, nowWib.day);
+    if (_period == 'hari_ini') {
+      return !wib.isBefore(startOfToday);
+    }
+    if (_period == 'minggu_ini') {
+      final sevenDaysAgo = startOfToday.subtract(const Duration(days: 6));
+      return !wib.isBefore(sevenDaysAgo);
+    }
+    if (_period == 'bulan_ini') {
+      final startOfMonth = DateTime(nowWib.year, nowWib.month, 1);
+      return !wib.isBefore(startOfMonth);
+    }
+    return true;
+  }
+
+  Future<void> _pickDateRange() async {
+    final nowWib = DateTime.now().toUtc().add(const Duration(hours: 7));
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2023, 1, 1),
+      lastDate: DateTime(nowWib.year + 1, 12, 31),
+      initialDateRange: _dateRange,
+      helpText: 'Pilih Rentang Tanggal Setoran',
+      saveText: 'Terapkan',
+    );
+    if (picked != null) {
+      setState(() {
+        _dateRange = picked;
+        _recomputeFilteredView();
+      });
+    }
+  }
+
+  void _recomputeFilteredView() {
+    final isAllUnfiltered = _dateRange == null && _period == 'semua';
+
+    final filteredSetoran = isAllUnfiltered
+        ? List<Setoran>.from(_allSetoran)
+        : _allSetoran
+            .where((s) => _isWithinFilter(
+                  s.depositDate.isNotEmpty ? s.depositDate : s.createdAt,
+                ))
+            .toList();
+
+    final activeOrders = _allOrders
+        .where((o) => o.status != 'dibatalkan' && (isAllUnfiltered || _isWithinFilter(o.createdAt)))
+        .toList();
+
+    final completedOrders = activeOrders.where((o) => o.status == 'selesai').toList();
+    final computedCompletedBuy = completedOrders.fold<int>(
+      0,
+      (sum, o) => sum + (o.totalBuyAmount > 0 ? o.totalBuyAmount : 0),
+    );
+    final computedVerifiedSetoran = filteredSetoran
+        .where((s) => s.status == 'terverifikasi')
+        .fold<int>(0, (sum, s) => sum + s.amount);
+
+    final int effectiveCompletedBuy = isAllUnfiltered && _backendAllReport != null
+        ? _backendAllReport!.completedBuyAmount
+        : computedCompletedBuy;
+    final int effectiveVerifiedSetoran = isAllUnfiltered && _backendAllReport != null
+        ? _backendAllReport!.totalSetoranVerified
+        : computedVerifiedSetoran;
+    final int rawBelum = effectiveCompletedBuy - effectiveVerifiedSetoran;
+    final int effectiveBelum = isAllUnfiltered && _backendAllReport != null
+        ? _backendAllReport!.belumDisetor
+        : (rawBelum > 0 ? rawBelum : 0);
+
+    final completedOldestFirst = List<Order>.from(completedOrders)
+      ..sort((a, b) {
+        final da = parseToUtcPlus7(a.createdAt);
+        final db = parseToUtcPlus7(b.createdAt);
+        if (da != null && db != null) {
+          final cmp = da.compareTo(db);
+          if (cmp != 0) return cmp;
+        }
+        return a.id.compareTo(b.id);
+      });
+
+    int remainingPool = effectiveVerifiedSetoran;
+    final paidByOrderId = <int, int>{};
+    for (final o in completedOldestFirst) {
+      final wajib = o.totalBuyAmount > 0 ? o.totalBuyAmount : 0;
+      final paid = remainingPool >= wajib ? wajib : (remainingPool > 0 ? remainingPool : 0);
+      paidByOrderId[o.id] = paid;
+      remainingPool -= paid;
+    }
+
+    final orderItems = activeOrders.map((o) {
+      if (o.status == 'selesai') {
+        final paid = paidByOrderId[o.id] ?? 0;
+        final sisa = o.totalBuyAmount - paid;
+        return _OrderSetoranItem(
+          order: o,
+          paidAmount: paid,
+          remainingAmount: sisa > 0 ? sisa : 0,
+        );
+      }
+      return _OrderSetoranItem(
+        order: o,
+        paidAmount: 0,
+        remainingAmount: o.totalBuyAmount > 0 ? o.totalBuyAmount : 0,
+      );
+    }).toList()
+      ..sort((a, b) {
+        final da = parseToUtcPlus7(a.order.createdAt);
+        final db = parseToUtcPlus7(b.order.createdAt);
+        if (da != null && db != null) {
+          final cmp = db.compareTo(da);
+          if (cmp != 0) return cmp;
+        }
+        return b.order.id.compareTo(a.order.id);
+      });
+
+    _list = filteredSetoran;
+    _orderSetoranList = orderItems;
+    _belumDisetor = effectiveBelum;
+    _completedBuyAmount = effectiveCompletedBuy;
+    _totalSudahDisetor = effectiveVerifiedSetoran;
   }
 
   Future<void> _loadData() async {
@@ -56,65 +214,12 @@ class _SetoranScreenState extends State<SetoranScreen> {
         widget.api.fetchOrders(status: 'semua'),
       ]);
       if (!mounted) return;
-      final setoranList = results[0] as List<Setoran>;
-      final rep = results[1] as OrderReport;
-      final allOrders = results[2] as List<Order>;
-
-      final activeOrders = allOrders.where((o) => o.status != 'dibatalkan').toList();
-      final completedOldestFirst = activeOrders
-          .where((o) => o.status == 'selesai')
-          .toList()
-        ..sort((a, b) {
-          final da = parseToUtcPlus7(a.createdAt);
-          final db = parseToUtcPlus7(b.createdAt);
-          if (da != null && db != null) {
-            final cmp = da.compareTo(db);
-            if (cmp != 0) return cmp;
-          }
-          return a.id.compareTo(b.id);
-        });
-
-      int remainingPool = rep.totalSetoranVerified;
-      final paidByOrderId = <int, int>{};
-      for (final o in completedOldestFirst) {
-        final wajib = o.totalBuyAmount > 0 ? o.totalBuyAmount : 0;
-        final paid = remainingPool >= wajib ? wajib : (remainingPool > 0 ? remainingPool : 0);
-        paidByOrderId[o.id] = paid;
-        remainingPool -= paid;
-      }
-
-      final orderItems = activeOrders.map((o) {
-        if (o.status == 'selesai') {
-          final paid = paidByOrderId[o.id] ?? 0;
-          final sisa = o.totalBuyAmount - paid;
-          return _OrderSetoranItem(
-            order: o,
-            paidAmount: paid,
-            remainingAmount: sisa > 0 ? sisa : 0,
-          );
-        }
-        return _OrderSetoranItem(
-          order: o,
-          paidAmount: 0,
-          remainingAmount: o.totalBuyAmount > 0 ? o.totalBuyAmount : 0,
-        );
-      }).toList()
-        ..sort((a, b) {
-          final da = parseToUtcPlus7(a.order.createdAt);
-          final db = parseToUtcPlus7(b.order.createdAt);
-          if (da != null && db != null) {
-            final cmp = db.compareTo(da);
-            if (cmp != 0) return cmp;
-          }
-          return b.order.id.compareTo(a.order.id);
-        });
+      _allSetoran = results[0] as List<Setoran>;
+      _backendAllReport = results[1] as OrderReport;
+      _allOrders = results[2] as List<Order>;
 
       setState(() {
-        _list = setoranList;
-        _orderSetoranList = orderItems;
-        _belumDisetor = rep.belumDisetor;
-        _completedBuyAmount = rep.completedBuyAmount;
-        _totalSudahDisetor = rep.totalSetoranVerified;
+        _recomputeFilteredView();
         _loading = false;
       });
     } catch (e) {
@@ -299,6 +404,10 @@ class _SetoranScreenState extends State<SetoranScreen> {
         ? _orderSetoranList.where((e) => e.order.status == 'selesai').toList()
         : _orderSetoranList;
 
+    final dateRangeLabel = _dateRange == null
+        ? 'Filter Tanggal'
+        : '${DateFormat('dd/MM/yy').format(_dateRange!.start)} - ${DateFormat('dd/MM/yy').format(_dateRange!.end)}';
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
@@ -313,6 +422,51 @@ class _SetoranScreenState extends State<SetoranScreen> {
             : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
                 children: [
+                  SizedBox(
+                    height: 44,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _periods.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (_, idx) {
+                        final p = _periods[idx];
+                        return ChoiceChip(
+                          label: Text(p['label']!),
+                          selected: _dateRange == null && _period == p['key'],
+                          onSelected: (_) {
+                            setState(() {
+                              _dateRange = null;
+                              _period = p['key']!;
+                              _recomputeFilteredView();
+                            });
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _pickDateRange,
+                        icon: const Icon(Icons.date_range_outlined, size: 18),
+                        label: Text(dateRangeLabel),
+                      ),
+                      if (_dateRange != null) ...[
+                        const SizedBox(width: 8),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _dateRange = null;
+                              _recomputeFilteredView();
+                            });
+                          },
+                          child: const Text('Reset Tanggal'),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
