@@ -78,7 +78,7 @@ class ReceiptPrinter {
               pw.Text('No. Order : ${order.orderCode}', style: const pw.TextStyle(fontSize: 8)),
               pw.Text('Tanggal   : $dateStr', style: const pw.TextStyle(fontSize: 8)),
               pw.Text(
-                'Toko      : $storeLabel',
+                'Pelanggan : $storeLabel',
                 style: const pw.TextStyle(fontSize: 8),
               ),
               if (order.phone.isNotEmpty)
@@ -199,11 +199,11 @@ class ReceiptPrinter {
                     ),
                     const Text('Nota Order Minyak Goreng', textAlign: TextAlign.center, style: TextStyle(fontSize: 10)),
                     const Divider(),
-                    Text('Order  : ${order.orderCode}'),
-                    Text('Waktu  : $dateStr'),
-                    Text('Toko   : $storeLabel'),
-                    if (order.phone.isNotEmpty) Text('HP     : ${order.phone}'),
-                    Text('Bayar  : ${order.paymentMethod}'),
+                    Text('Order     : ${order.orderCode}'),
+                    Text('Waktu     : $dateStr'),
+                    Text('Pelanggan : $storeLabel'),
+                    if (order.phone.isNotEmpty) Text('HP        : ${order.phone}'),
+                    Text('Bayar     : ${order.paymentMethod}'),
                     const Divider(),
                     ...order.items.map(
                       (item) => Padding(
@@ -718,7 +718,7 @@ class ReceiptPrinter {
               _dashedDivider(),
               pw.Text('No. Order : ${order.orderCode}', style: const pw.TextStyle(fontSize: 8)),
               pw.Text('Waktu     : $dateStr', style: const pw.TextStyle(fontSize: 8)),
-              pw.Text('Toko      : $storeLabel', style: const pw.TextStyle(fontSize: 8)),
+              pw.Text('Pelanggan : $storeLabel', style: const pw.TextStyle(fontSize: 8)),
               pw.Text('Bayar     : ${order.paymentMethod}', style: const pw.TextStyle(fontSize: 8)),
               pw.Text('Status    : $statusLabel', style: const pw.TextStyle(fontSize: 8)),
               if (order.items.isNotEmpty) ...[
@@ -872,11 +872,11 @@ class ReceiptPrinter {
                     ),
                     const Text('Nota Setoran per Order', textAlign: TextAlign.center, style: TextStyle(fontSize: 10)),
                     const Divider(),
-                    Text('Order  : ${order.orderCode}'),
-                    Text('Waktu  : $dateStr'),
-                    Text('Toko   : $storeLabel'),
-                    Text('Bayar  : ${order.paymentMethod}'),
-                    Text('Status : $statusLabel'),
+                    Text('Order     : ${order.orderCode}'),
+                    Text('Waktu     : $dateStr'),
+                    Text('Pelanggan : $storeLabel'),
+                    Text('Bayar     : ${order.paymentMethod}'),
+                    Text('Status    : $statusLabel'),
                     if (order.items.isNotEmpty) ...[
                       const Divider(),
                       ...order.items.map(
