@@ -47,6 +47,9 @@ class ReceiptPrinter {
         ? formatWibDateTime(order.createdAt)
         : '${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now().toUtc().add(const Duration(hours: 7)))} WIB';
 
+    final storeLabel =
+        order.storeName.trim().isNotEmpty ? order.storeName.trim() : '-';
+
     doc.addPage(
       pw.Page(
         pageFormat: format58mm,
@@ -75,7 +78,7 @@ class ReceiptPrinter {
               pw.Text('No. Order : ${order.orderCode}', style: const pw.TextStyle(fontSize: 8)),
               pw.Text('Tanggal   : $dateStr', style: const pw.TextStyle(fontSize: 8)),
               pw.Text(
-                'Pelanggan : ${order.customerName}${order.storeName.isNotEmpty ? ' (${order.storeName})' : ''}',
+                'Toko      : $storeLabel',
                 style: const pw.TextStyle(fontSize: 8),
               ),
               if (order.phone.isNotEmpty)
@@ -112,14 +115,6 @@ class ReceiptPrinter {
                 ),
               ),
               _dashedDivider(),
-              pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  pw.Text('Total Volume', style: const pw.TextStyle(fontSize: 8)),
-                  pw.Text('${order.totalLiters} Liter', style: const pw.TextStyle(fontSize: 8)),
-                ],
-              ),
-              pw.SizedBox(height: 2),
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
@@ -170,6 +165,9 @@ class ReceiptPrinter {
         ? formatWibDateTime(order.createdAt)
         : '${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now().toUtc().add(const Duration(hours: 7)))} WIB';
 
+    final storeLabel =
+        order.storeName.trim().isNotEmpty ? order.storeName.trim() : '-';
+
     showDialog(
       context: context,
       builder: (ctx) {
@@ -203,8 +201,7 @@ class ReceiptPrinter {
                     const Divider(),
                     Text('Order  : ${order.orderCode}'),
                     Text('Waktu  : $dateStr'),
-                    Text('Nama   : ${order.customerName}'),
-                    if (order.storeName.isNotEmpty) Text('Toko   : ${order.storeName}'),
+                    Text('Toko   : $storeLabel'),
                     if (order.phone.isNotEmpty) Text('HP     : ${order.phone}'),
                     Text('Bayar  : ${order.paymentMethod}'),
                     const Divider(),
@@ -227,14 +224,6 @@ class ReceiptPrinter {
                       ),
                     ),
                     const Divider(),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Total Liter'),
-                        Text('${order.totalLiters} L'),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -673,6 +662,300 @@ class ReceiptPrinter {
                   completedBuyAmount: completedBuyAmount,
                   totalSudahDisetor: totalSudahDisetor,
                   recentList: recentList,
+                  reportTitle: headerTitle,
+                );
+              },
+              icon: const Icon(Icons.print_outlined, size: 18),
+              label: const Text('Cetak 58mm'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  static Future<void> printOrderSetoran58mm({
+    required Order order,
+    required int paidAmount,
+    required int remainingAmount,
+    required String statusLabel,
+    String? reportTitle,
+  }) async {
+    final doc = pw.Document();
+    final headerTitle = _resolveTitle(reportTitle);
+    final storeLabel =
+        order.storeName.trim().isNotEmpty ? order.storeName.trim() : '-';
+    final dateStr = order.createdAt.isNotEmpty
+        ? formatWibDateTime(order.createdAt)
+        : '${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now().toUtc().add(const Duration(hours: 7)))} WIB';
+    final isDone = order.status == 'selesai';
+    final profit = order.totalAmount - order.totalBuyAmount;
+
+    doc.addPage(
+      pw.Page(
+        pageFormat: format58mm,
+        build: (pw.Context ctx) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [
+              pw.Center(
+                child: pw.Text(
+                  headerTitle,
+                  textAlign: pw.TextAlign.center,
+                  style: pw.TextStyle(
+                    fontSize: 12,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+              ),
+              pw.Center(
+                child: pw.Text(
+                  'Nota Setoran per Order',
+                  style: const pw.TextStyle(fontSize: 8),
+                ),
+              ),
+              pw.SizedBox(height: 4),
+              _dashedDivider(),
+              pw.Text('No. Order : ${order.orderCode}', style: const pw.TextStyle(fontSize: 8)),
+              pw.Text('Waktu     : $dateStr', style: const pw.TextStyle(fontSize: 8)),
+              pw.Text('Toko      : $storeLabel', style: const pw.TextStyle(fontSize: 8)),
+              pw.Text('Bayar     : ${order.paymentMethod}', style: const pw.TextStyle(fontSize: 8)),
+              pw.Text('Status    : $statusLabel', style: const pw.TextStyle(fontSize: 8)),
+              if (order.items.isNotEmpty) ...[
+                _dashedDivider(),
+                ...order.items.map(
+                  (item) => pw.Padding(
+                    padding: const pw.EdgeInsets.symmetric(vertical: 1.5),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text(
+                          item.productName,
+                          style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
+                        ),
+                        pw.Row(
+                          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                          children: [
+                            pw.Text(
+                              '${item.qty} x ${_rupiah.format(item.unitPrice)}',
+                              style: const pw.TextStyle(fontSize: 8),
+                            ),
+                            pw.Text(
+                              _rupiah.format(item.subtotal),
+                              style: const pw.TextStyle(fontSize: 8),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              _dashedDivider(),
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text('Omzet (Jual)', style: const pw.TextStyle(fontSize: 8)),
+                  pw.Text(_rupiah.format(order.totalAmount), style: const pw.TextStyle(fontSize: 8)),
+                ],
+              ),
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text(
+                    'Wajib Setor',
+                    style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
+                  ),
+                  pw.Text(
+                    _rupiah.format(order.totalBuyAmount),
+                    style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
+                  ),
+                ],
+              ),
+              if (isDone) ...[
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Text('Sudah Disetor', style: const pw.TextStyle(fontSize: 8)),
+                    pw.Text(_rupiah.format(paidAmount), style: const pw.TextStyle(fontSize: 8)),
+                  ],
+                ),
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Text(
+                      'Sisa Setoran',
+                      style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
+                    ),
+                    pw.Text(
+                      _rupiah.format(remainingAmount),
+                      style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
+                    ),
+                  ],
+                ),
+              ],
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text('Laba Transaksi', style: const pw.TextStyle(fontSize: 8)),
+                  pw.Text(_rupiah.format(profit), style: const pw.TextStyle(fontSize: 8)),
+                ],
+              ),
+              pw.SizedBox(height: 6),
+              _dashedDivider(),
+              pw.Center(
+                child: pw.Text(
+                  'Dicetak: ${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now().toUtc().add(const Duration(hours: 7)))} WIB',
+                  style: const pw.TextStyle(fontSize: 7.5),
+                ),
+              ),
+              pw.SizedBox(height: 8),
+            ],
+          );
+        },
+      ),
+    );
+
+    await Printing.layoutPdf(
+      name: 'Setoran_Order_${order.orderCode}_58mm',
+      format: format58mm,
+      dynamicLayout: false,
+      onLayout: (PdfPageFormat _) async => doc.save(),
+    );
+  }
+
+  static void showOrderSetoranPreview58mm(
+    BuildContext context, {
+    required Order order,
+    required int paidAmount,
+    required int remainingAmount,
+    required String statusLabel,
+    String? reportTitle,
+  }) {
+    final headerTitle = _resolveTitle(reportTitle);
+    final storeLabel =
+        order.storeName.trim().isNotEmpty ? order.storeName.trim() : '-';
+    final dateStr = order.createdAt.isNotEmpty
+        ? formatWibDateTime(order.createdAt)
+        : '${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now().toUtc().add(const Duration(hours: 7)))} WIB';
+    final isDone = order.status == 'selesai';
+    final profit = order.totalAmount - order.totalBuyAmount;
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: const Text('Preview Setoran Order 58mm', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          content: SingleChildScrollView(
+            child: Container(
+              width: 220,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border.all(color: Colors.grey.shade300),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: DefaultTextStyle(
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 11,
+                  color: Colors.black87,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      headerTitle,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                    const Text('Nota Setoran per Order', textAlign: TextAlign.center, style: TextStyle(fontSize: 10)),
+                    const Divider(),
+                    Text('Order  : ${order.orderCode}'),
+                    Text('Waktu  : $dateStr'),
+                    Text('Toko   : $storeLabel'),
+                    Text('Bayar  : ${order.paymentMethod}'),
+                    Text('Status : $statusLabel'),
+                    if (order.items.isNotEmpty) ...[
+                      const Divider(),
+                      ...order.items.map(
+                        (item) => Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(item.productName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text('${item.qty} x ${_rupiah.format(item.unitPrice)}'),
+                                  Text(_rupiah.format(item.subtotal)),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                    const Divider(),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Omzet (Jual)'),
+                        Text(_rupiah.format(order.totalAmount)),
+                      ],
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Wajib Setor', style: TextStyle(fontWeight: FontWeight.bold)),
+                        Text(_rupiah.format(order.totalBuyAmount), style: const TextStyle(fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    if (isDone) ...[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Sudah Disetor'),
+                          Text(_rupiah.format(paidAmount)),
+                        ],
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Sisa Setoran', style: TextStyle(fontWeight: FontWeight.bold)),
+                          Text(_rupiah.format(remainingAmount), style: const TextStyle(fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    ],
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Laba Transaksi'),
+                        Text(_rupiah.format(profit)),
+                      ],
+                    ),
+                    const Divider(),
+                    const Text('Terima kasih', textAlign: TextAlign.center, style: TextStyle(fontSize: 10)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Tutup'),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await printOrderSetoran58mm(
+                  order: order,
+                  paidAmount: paidAmount,
+                  remainingAmount: remainingAmount,
+                  statusLabel: statusLabel,
                   reportTitle: headerTitle,
                 );
               },

@@ -637,13 +637,13 @@ class _SetoranScreenState extends State<SetoranScreen> {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                o.storeName.isNotEmpty
-                                    ? '${o.customerName} (${o.storeName})'
-                                    : o.customerName,
+                                o.storeName.trim().isNotEmpty
+                                    ? o.storeName.trim()
+                                    : '-',
                                 style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                               ),
                               Text(
-                                '${o.totalLiters} Liter · ${o.paymentMethod}',
+                                o.paymentMethod,
                                 style: TextStyle(fontSize: 12, color: subTextColor),
                               ),
                               const Divider(height: 16),
@@ -675,20 +675,38 @@ class _SetoranScreenState extends State<SetoranScreen> {
                                     ? const Color(0xFF16A34A)
                                     : const Color(0xFFDC2626),
                               ),
+                              const SizedBox(height: 10),
                               if (isDone && item.remainingAmount > 0) ...[
-                                const SizedBox(height: 10),
                                 SizedBox(
                                   width: double.infinity,
                                   child: OutlinedButton.icon(
                                     onPressed: () => _openCreateSetoranModal(
                                       initialAmount: item.remainingAmount,
-                                      initialNotes: 'Setoran ${o.orderCode} (${o.customerName})',
+                                      initialNotes: o.storeName.trim().isNotEmpty
+                                          ? 'Setoran ${o.orderCode} (${o.storeName.trim()})'
+                                          : 'Setoran ${o.orderCode}',
                                     ),
                                     icon: const Icon(Icons.payments_outlined, size: 18),
                                     label: Text('Setor Transaksi Ini (${_rupiah.format(item.remainingAmount)})'),
                                   ),
                                 ),
+                                const SizedBox(height: 6),
                               ],
+                              SizedBox(
+                                width: double.infinity,
+                                child: OutlinedButton.icon(
+                                  onPressed: () => ReceiptPrinter.showOrderSetoranPreview58mm(
+                                    context,
+                                    order: o,
+                                    paidAmount: item.paidAmount,
+                                    remainingAmount: item.remainingAmount,
+                                    statusLabel: badgeText,
+                                    reportTitle: widget.api.printTitle,
+                                  ),
+                                  icon: const Icon(Icons.print_outlined, size: 17),
+                                  label: const Text('Cetak Nota Setoran 58mm'),
+                                ),
+                              ),
                             ],
                           ),
                         );
