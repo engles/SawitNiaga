@@ -94,16 +94,16 @@ class _PosScreenState extends State<PosScreen> {
   final _searchCtrl = TextEditingController();
   final _namaTokoCtrl = TextEditingController();
   late final TextEditingController _userAtCtrl = TextEditingController(
-    text: (widget.defaultUserAt ?? '').trim().isNotEmpty
-        ? widget.defaultUserAt!.trim()
-        : 'API-Sales',
+    text: widget.api.posKasir.trim().isNotEmpty
+        ? widget.api.posKasir.trim()
+        : ((widget.defaultUserAt ?? '').trim().isNotEmpty
+            ? widget.defaultUserAt!.trim()
+            : ApiService.defaultPosKasir),
   );
   final _noTrxCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _addressCtrl = TextEditingController();
-  final _notesCtrl = TextEditingController();
-  late final TextEditingController _apiKeyCtrl =
-      TextEditingController(text: widget.api.salesApiKey);
+  final _notesCtrl = TextEditingController(text: '-');
 
   DateTime _selectedDate = DateTime.now().toUtc().add(const Duration(hours: 7));
   String _paymentMethod = 'Tunai';
@@ -129,7 +129,6 @@ class _PosScreenState extends State<PosScreen> {
     _phoneCtrl.dispose();
     _addressCtrl.dispose();
     _notesCtrl.dispose();
-    _apiKeyCtrl.dispose();
     for (final item in _cart) {
       item.dispose();
     }
@@ -359,7 +358,7 @@ class _PosScreenState extends State<PosScreen> {
       _noTrxCtrl.clear();
       _phoneCtrl.clear();
       _addressCtrl.clear();
-      _notesCtrl.clear();
+      _notesCtrl.text = '-';
       for (final item in _cart) {
         item.dispose();
       }
@@ -465,8 +464,7 @@ class _PosScreenState extends State<PosScreen> {
     }
 
     final tanggalStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
-    final apiKeyInput = _apiKeyCtrl.text.trim();
-    await widget.api.saveSalesApiKey(apiKeyInput);
+    await widget.api.savePosKasir(_userAtCtrl.text);
 
     setState(() => _submitting = true);
     try {
@@ -479,7 +477,6 @@ class _PosScreenState extends State<PosScreen> {
         phone: _phoneCtrl.text.trim(),
         address: _addressCtrl.text.trim(),
         notes: _notesCtrl.text.trim(),
-        apiKeyOverride: apiKeyInput,
         items: _cart.map((e) => e.toApiJson()).toList(),
       );
 
@@ -665,18 +662,32 @@ class _PosScreenState extends State<PosScreen> {
                 const SizedBox(height: 10),
                 TextField(
                   controller: _userAtCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Sales / Petugas (user_at)',
-                    hintText: 'API-Sales',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.person_outline),
+                  decoration: InputDecoration(
+                    labelText: 'Kasir / Sales',
+                    hintText: ApiService.defaultPosKasir,
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.person_outline),
+                    suffixIcon: IconButton(
+                      tooltip: 'Simpan Kasir / Sales',
+                      icon: const Icon(Icons.save_outlined),
+                      onPressed: () async {
+                        await widget.api.savePosKasir(_userAtCtrl.text);
+                        _userAtCtrl.text = widget.api.posKasir;
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Kasir / Sales disimpan: ${widget.api.posKasir}'),
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
                 const SizedBox(height: 6),
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
                   title: const Text(
-                    'Detail Tambahan & API Key (Opsional)',
+                    'Detail Tambahan (Opsional)',
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                   children: [
@@ -712,15 +723,7 @@ class _PosScreenState extends State<PosScreen> {
                       controller: _notesCtrl,
                       decoration: const InputDecoration(
                         labelText: 'Catatan (Opsional)',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _apiKeyCtrl,
-                      obscureText: true,
-                      decoration: const InputDecoration(
-                        labelText: 'X-API-KEY (Jika Server Mengaktifkan SALES_API_KEY)',
+                        hintText: '-',
                         border: OutlineInputBorder(),
                       ),
                     ),

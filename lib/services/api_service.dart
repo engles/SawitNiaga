@@ -9,11 +9,13 @@ class ApiService {
   static const String _prefOrderHeaderKey = 'order_receipt_header';
   static const String _prefOrderFooterKey = 'order_receipt_footer';
   static const String _prefSalesApiKeyKey = 'sales_api_key';
+  static const String _prefPosKasirKey = 'pos_kasir_sales_name';
   static const String _prefLastNotifIdKey = 'last_seen_notification_id';
   static const String _prefReadNotifIdsKey = 'locally_read_notification_ids';
   static const String defaultPrintTitle = 'SAWITNIAGA';
   static const String defaultOrderHeader = 'Nota Order Minyak Goreng';
   static const String defaultOrderFooter = 'Terima kasih atas pesanan Anda';
+  static const String defaultPosKasir = 'API-Sales';
 
   static const String _envBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
@@ -30,6 +32,7 @@ class ApiService {
   String orderHeader = defaultOrderHeader;
   String orderFooter = defaultOrderFooter;
   String salesApiKey = '';
+  String posKasir = defaultPosKasir;
 
   ApiService({String? baseUrl})
       : baseUrl = (baseUrl != null && baseUrl.isNotEmpty)
@@ -69,6 +72,12 @@ class ApiService {
       }
       final savedSalesKey = await _prefs.getString(_prefSalesApiKeyKey);
       salesApiKey = (savedSalesKey ?? '').trim();
+      final savedKasir = await _prefs.getString(_prefPosKasirKey);
+      if (savedKasir != null && savedKasir.trim().isNotEmpty) {
+        posKasir = savedKasir.trim();
+      } else {
+        posKasir = defaultPosKasir;
+      }
     } catch (_) {
       // Gunakan default jika DataStore belum tersedia
     }
@@ -135,6 +144,17 @@ class ApiService {
       await _prefs.remove(_prefSalesApiKeyKey);
     } else {
       await _prefs.setString(_prefSalesApiKeyKey, cleaned);
+    }
+  }
+
+  Future<void> savePosKasir(String rawKasir) async {
+    final cleaned = rawKasir.trim();
+    if (cleaned.isEmpty) {
+      posKasir = defaultPosKasir;
+      await _prefs.remove(_prefPosKasirKey);
+    } else {
+      posKasir = cleaned;
+      await _prefs.setString(_prefPosKasirKey, cleaned);
     }
   }
 

@@ -506,6 +506,48 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  void _openEditKasirDialog() {
+    final kasirCtrl = TextEditingController(text: _api.posKasir);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Setting Kasir / Sales'),
+        content: TextField(
+          controller: kasirCtrl,
+          decoration: const InputDecoration(
+            hintText: ApiService.defaultPosKasir,
+            labelText: 'Nama Kasir / Sales Default POS',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => kasirCtrl.text = ApiService.defaultPosKasir,
+            child: const Text('Default'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              await _api.savePosKasir(kasirCtrl.text);
+              if (!mounted) return;
+              setState(() {
+                _serverVersion++;
+              });
+              if (ctx.mounted) Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Kasir / Sales disimpan: ${_api.posKasir}')),
+              );
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _openServerConfigDialog() {
     final ctrl = TextEditingController(text: _api.baseUrl);
     showDialog(
@@ -616,6 +658,8 @@ class _HomeShellState extends State<HomeShell> {
                 _openFormOrderSheet();
               } else if (value == 'form_pos') {
                 setState(() => _tabIndex = 1);
+              } else if (value == 'edit_kasir') {
+                _openEditKasirDialog();
               } else if (value == 'edit_print_title') {
                 _openEditReceiptSettingsDialog();
               } else if (value == 'theme') {
@@ -646,6 +690,16 @@ class _HomeShellState extends State<HomeShell> {
                     Icon(Icons.point_of_sale_outlined, size: 20),
                     SizedBox(width: 10),
                     Text('Form POS Sales'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem<String>(
+                value: 'edit_kasir',
+                child: Row(
+                  children: [
+                    Icon(Icons.badge_outlined, size: 20),
+                    SizedBox(width: 10),
+                    Text('Setting Kasir / Sales'),
                   ],
                 ),
               ),
