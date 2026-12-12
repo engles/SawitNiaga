@@ -37,6 +37,47 @@ class ReceiptPrinter {
     return trimmed.isEmpty ? 'SAWITNIAGA' : trimmed;
   }
 
+  static pw.Widget _pdfInfoRow(String label, String value) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 0.8),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(label, style: const pw.TextStyle(fontSize: 8)),
+          pw.SizedBox(width: 6),
+          pw.Expanded(
+            child: pw.Text(
+              value,
+              textAlign: pw.TextAlign.right,
+              style: const pw.TextStyle(fontSize: 8),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Widget _previewInfoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   static Future<void> printOrder58mm(
     Order order, {
     String? reportTitle,
@@ -75,17 +116,12 @@ class ReceiptPrinter {
               ),
               pw.SizedBox(height: 4),
               _dashedDivider(),
-              pw.Text('No. Order : ${order.orderCode}', style: const pw.TextStyle(fontSize: 8)),
-              pw.Text('Tanggal   : $dateStr', style: const pw.TextStyle(fontSize: 8)),
-              pw.Text(
-                'Pelanggan : $storeLabel',
-                style: const pw.TextStyle(fontSize: 8),
-              ),
-              if (order.phone.isNotEmpty)
-                pw.Text('HP        : ${order.phone}', style: const pw.TextStyle(fontSize: 8)),
-              if (order.address.isNotEmpty)
-                pw.Text('Alamat    : ${order.address}', style: const pw.TextStyle(fontSize: 8)),
-              pw.Text('Bayar     : ${order.paymentMethod}', style: const pw.TextStyle(fontSize: 8)),
+              _pdfInfoRow('No. Order', order.orderCode),
+              _pdfInfoRow('Tanggal', dateStr),
+              _pdfInfoRow('Pelanggan', storeLabel),
+              if (order.phone.isNotEmpty) _pdfInfoRow('HP', order.phone),
+              if (order.address.isNotEmpty) _pdfInfoRow('Alamat', order.address),
+              _pdfInfoRow('Bayar', order.paymentMethod),
               _dashedDivider(),
               ...order.items.map(
                 (item) => pw.Padding(
@@ -199,11 +235,12 @@ class ReceiptPrinter {
                     ),
                     const Text('Nota Order Minyak Goreng', textAlign: TextAlign.center, style: TextStyle(fontSize: 10)),
                     const Divider(),
-                    Text('Order     : ${order.orderCode}'),
-                    Text('Waktu     : $dateStr'),
-                    Text('Pelanggan : $storeLabel'),
-                    if (order.phone.isNotEmpty) Text('HP        : ${order.phone}'),
-                    Text('Bayar     : ${order.paymentMethod}'),
+                    _previewInfoRow('No. Order', order.orderCode),
+                    _previewInfoRow('Tanggal', dateStr),
+                    _previewInfoRow('Pelanggan', storeLabel),
+                    if (order.phone.isNotEmpty) _previewInfoRow('HP', order.phone),
+                    if (order.address.isNotEmpty) _previewInfoRow('Alamat', order.address),
+                    _previewInfoRow('Bayar', order.paymentMethod),
                     const Divider(),
                     ...order.items.map(
                       (item) => Padding(
@@ -716,11 +753,11 @@ class ReceiptPrinter {
               ),
               pw.SizedBox(height: 4),
               _dashedDivider(),
-              pw.Text('No. Order : ${order.orderCode}', style: const pw.TextStyle(fontSize: 8)),
-              pw.Text('Waktu     : $dateStr', style: const pw.TextStyle(fontSize: 8)),
-              pw.Text('Pelanggan : $storeLabel', style: const pw.TextStyle(fontSize: 8)),
-              pw.Text('Bayar     : ${order.paymentMethod}', style: const pw.TextStyle(fontSize: 8)),
-              pw.Text('Status    : $statusLabel', style: const pw.TextStyle(fontSize: 8)),
+              _pdfInfoRow('No. Order', order.orderCode),
+              _pdfInfoRow('Waktu', dateStr),
+              _pdfInfoRow('Pelanggan', storeLabel),
+              _pdfInfoRow('Bayar', order.paymentMethod),
+              _pdfInfoRow('Status', statusLabel),
               if (order.items.isNotEmpty) ...[
                 _dashedDivider(),
                 ...order.items.map(
@@ -872,11 +909,11 @@ class ReceiptPrinter {
                     ),
                     const Text('Nota Setoran per Order', textAlign: TextAlign.center, style: TextStyle(fontSize: 10)),
                     const Divider(),
-                    Text('Order     : ${order.orderCode}'),
-                    Text('Waktu     : $dateStr'),
-                    Text('Pelanggan : $storeLabel'),
-                    Text('Bayar     : ${order.paymentMethod}'),
-                    Text('Status    : $statusLabel'),
+                    _previewInfoRow('No. Order', order.orderCode),
+                    _previewInfoRow('Waktu', dateStr),
+                    _previewInfoRow('Pelanggan', storeLabel),
+                    _previewInfoRow('Bayar', order.paymentMethod),
+                    _previewInfoRow('Status', statusLabel),
                     if (order.items.isNotEmpty) ...[
                       const Divider(),
                       ...order.items.map(
