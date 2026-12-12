@@ -8,6 +8,7 @@ class ApiService {
   static const String _prefPrintTitleKey = 'print_report_title';
   static const String _prefOrderHeaderKey = 'order_receipt_header';
   static const String _prefOrderFooterKey = 'order_receipt_footer';
+  static const String _prefSalesApiKeyKey = 'sales_api_key';
   static const String _prefLastNotifIdKey = 'last_seen_notification_id';
   static const String _prefReadNotifIdsKey = 'locally_read_notification_ids';
   static const String defaultPrintTitle = 'SAWITNIAGA';
@@ -28,6 +29,7 @@ class ApiService {
   String printTitle = defaultPrintTitle;
   String orderHeader = defaultOrderHeader;
   String orderFooter = defaultOrderFooter;
+  String salesApiKey = '';
 
   ApiService({String? baseUrl})
       : baseUrl = (baseUrl != null && baseUrl.isNotEmpty)
@@ -65,6 +67,8 @@ class ApiService {
       } else {
         orderFooter = defaultOrderFooter;
       }
+      final savedSalesKey = await _prefs.getString(_prefSalesApiKeyKey);
+      salesApiKey = (savedSalesKey ?? '').trim();
     } catch (_) {
       // Gunakan default jika DataStore belum tersedia
     }
@@ -122,6 +126,16 @@ class ApiService {
     await savePrintTitle(printTitle);
     await saveOrderHeader(orderHeader);
     await saveOrderFooter(orderFooter);
+  }
+
+  Future<void> saveSalesApiKey(String rawKey) async {
+    final cleaned = rawKey.trim();
+    salesApiKey = cleaned;
+    if (cleaned.isEmpty) {
+      await _prefs.remove(_prefSalesApiKeyKey);
+    } else {
+      await _prefs.setString(_prefSalesApiKeyKey, cleaned);
+    }
   }
 
   Future<int> getLastSeenNotificationId() async {
@@ -197,6 +211,66 @@ class ApiService {
       throw Exception('Gagal membuat order (${res.statusCode})');
     }
     return Order.fromJson(jsonDecode(res.body));
+  }
+
+  Future<Map<String, dynamic>> addSale({
+    required String namaToko,
+    required String tanggal,
+    required String userAt,
+    required String paymentMethod,
+    String noTrx = '',
+    String phone = '',
+    String address = '',
+    String notes = '',
+    String? apiKeyOverride,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/sales/add');
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+    };
+    final effectiveKey = (apiKeyOverride ?? salesApiKey).trim();
+    if (effectiveKey.isNotEmpty) {
+      headers['X-API-KEY'] = effectiveKey;
+    }
+
+    final payload = <String, dynamic>{
+      'nama_toko': namaToko.trim(),
+      'tanggal': tanggal.trim(),
+      'user_at': userAt.trim().isEmpty ? 'API-Sales' : userAt.trim(),
+      'payment_method': paymentMethod.trim().isEmpty ? 'Tunai' : paymentMethod.trim(),
+      'items': items,
+    };
+    if (noTrx.trim().isNotEmpty) payload['no_trx'] = noTrx.trim();
+    if (phone.trim().isNotEmpty) payload['phone'] = phone.trim();
+    if (address.trim().isNotEmpty) payload['address'] = address.trim();
+    if (notes.trim().isNotEmpty) payload['notes'] = notes.trim();
+
+    final res = await http
+        .post(
+          uri,
+          headers: headers,
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 12));
+
+    Map<String, dynamic> decoded = {};
+    try {
+      final raw = jsonDecode(res.body);
+      if (raw is Map<String, dynamic>) {
+        decoded = raw;
+      }
+    } catch (_) {}
+
+    if (res.statusCode != 201 && res.statusCode != 200) {
+      final msg = decoded['message']?.toString().trim();
+      throw Exception(
+        (msg != null && msg.isNotEmpty)
+            ? msg
+            : 'Gagal menyimpan transaksi POS (${res.statusCode})',
+      );
+    }
+    return decoded;
   }
 
   Future<Order> updateOrderStatus(int orderId, String newStatus) async {

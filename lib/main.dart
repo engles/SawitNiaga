@@ -4,6 +4,7 @@ import 'models/models.dart';
 import 'screens/incoming_orders_screen.dart';
 import 'screens/order_form_sheet.dart';
 import 'screens/order_report_screen.dart';
+import 'screens/pos_screen.dart';
 import 'screens/products_screen.dart';
 import 'screens/setoran_screen.dart';
 import 'services/api_service.dart';
@@ -93,6 +94,7 @@ class _HomeShellState extends State<HomeShell> {
   String? _loggedInUser;
   int _orderRefreshTrigger = 0;
   int _serverVersion = 0;
+  int _salesRefreshVersion = 0;
 
   @override
   void initState() {
@@ -543,7 +545,13 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final appBarBg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    final titles = ['Orderan Masuk', 'Laporan Orderan', 'Menu Setoran', 'Produk Minyak'];
+    final titles = [
+      'Orderan Masuk',
+      'Form POS Sales',
+      'Laporan Orderan',
+      'Menu Setoran',
+      'Produk Minyak',
+    ];
     final screens = [
       IncomingOrdersScreen(
         key: ValueKey('orders_$_serverVersion'),
@@ -551,17 +559,29 @@ class _HomeShellState extends State<HomeShell> {
         isLoggedIn: _isLoggedIn,
         refreshTrigger: _orderRefreshTrigger,
       ),
+      PosScreen(
+        key: ValueKey('pos_$_serverVersion'),
+        api: _api,
+        defaultUserAt: _loggedInUser,
+        onSaleCreated: () {
+          setState(() {
+            _orderRefreshTrigger++;
+            _salesRefreshVersion++;
+          });
+          _pollNotifications(initial: true);
+        },
+      ),
       OrderReportScreen(
-        key: ValueKey('report_$_serverVersion'),
+        key: ValueKey('report_${_serverVersion}_$_salesRefreshVersion'),
         api: _api,
       ),
       SetoranScreen(
-        key: ValueKey('setoran_$_serverVersion'),
+        key: ValueKey('setoran_${_serverVersion}_$_salesRefreshVersion'),
         api: _api,
         isLoggedIn: _isLoggedIn,
       ),
       ProductsScreen(
-        key: ValueKey('products_$_serverVersion'),
+        key: ValueKey('products_${_serverVersion}_$_salesRefreshVersion'),
         api: _api,
         isLoggedIn: _isLoggedIn,
       ),
@@ -594,6 +614,8 @@ class _HomeShellState extends State<HomeShell> {
             onSelected: (value) {
               if (value == 'form_order') {
                 _openFormOrderSheet();
+              } else if (value == 'form_pos') {
+                setState(() => _tabIndex = 1);
               } else if (value == 'edit_print_title') {
                 _openEditReceiptSettingsDialog();
               } else if (value == 'theme') {
@@ -614,6 +636,16 @@ class _HomeShellState extends State<HomeShell> {
                     Icon(Icons.add_shopping_cart_outlined, size: 20),
                     SizedBox(width: 10),
                     Text('Form Order'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem<String>(
+                value: 'form_pos',
+                child: Row(
+                  children: [
+                    Icon(Icons.point_of_sale_outlined, size: 20),
+                    SizedBox(width: 10),
+                    Text('Form POS Sales'),
                   ],
                 ),
               ),
@@ -670,6 +702,11 @@ class _HomeShellState extends State<HomeShell> {
             icon: Icon(Icons.receipt_long_outlined),
             selectedIcon: Icon(Icons.receipt_long),
             label: 'Orderan',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.point_of_sale_outlined),
+            selectedIcon: Icon(Icons.point_of_sale),
+            label: 'POS',
           ),
           NavigationDestination(
             icon: Icon(Icons.bar_chart_outlined),
