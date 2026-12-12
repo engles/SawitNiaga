@@ -213,6 +213,8 @@ class _IncomingOrdersScreenState extends State<IncomingOrdersScreen> {
                           context,
                           order,
                           reportTitle: widget.api.printTitle,
+                          headerSubtitle: widget.api.orderHeader,
+                          footerText: widget.api.orderFooter,
                         );
                       },
                       icon: const Icon(Icons.print_outlined, size: 18),

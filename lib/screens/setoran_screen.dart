@@ -303,7 +303,9 @@ class _SetoranScreenState extends State<SetoranScreen> {
                             amount: amount,
                             method: method,
                             depositorName: nameCtrl.text.trim(),
-                            depositDate: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+                            depositDate: DateFormat('yyyy-MM-dd').format(
+                              DateTime.now().toUtc().add(const Duration(hours: 7)),
+                            ),
                             referenceNo: refCtrl.text.trim(),
                             notes: notesCtrl.text.trim(),
                           );

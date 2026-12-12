@@ -37,6 +37,16 @@ class ReceiptPrinter {
     return trimmed.isEmpty ? 'SAWITNIAGA' : trimmed;
   }
 
+  static String _resolveOrderHeader(String? header) {
+    final trimmed = (header ?? '').trim();
+    return trimmed.isEmpty ? 'Nota Order Minyak Goreng' : trimmed;
+  }
+
+  static String _resolveOrderFooter(String? footer) {
+    final trimmed = (footer ?? '').trim();
+    return trimmed.isEmpty ? 'Terima kasih atas pesanan Anda' : trimmed;
+  }
+
   static pw.Widget _pdfInfoRow(String label, String value) {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 0.8),
@@ -81,9 +91,13 @@ class ReceiptPrinter {
   static Future<void> printOrder58mm(
     Order order, {
     String? reportTitle,
+    String? headerSubtitle,
+    String? footerText,
   }) async {
     final doc = pw.Document();
     final headerTitle = _resolveTitle(reportTitle);
+    final resolvedHeader = _resolveOrderHeader(headerSubtitle);
+    final resolvedFooter = _resolveOrderFooter(footerText);
     final dateStr = order.createdAt.isNotEmpty
         ? formatWibDateTime(order.createdAt)
         : '${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now().toUtc().add(const Duration(hours: 7)))} WIB';
@@ -110,7 +124,8 @@ class ReceiptPrinter {
               ),
               pw.Center(
                 child: pw.Text(
-                  'Nota Order Minyak Goreng',
+                  resolvedHeader,
+                  textAlign: pw.TextAlign.center,
                   style: const pw.TextStyle(fontSize: 8),
                 ),
               ),
@@ -172,7 +187,8 @@ class ReceiptPrinter {
               _dashedDivider(),
               pw.Center(
                 child: pw.Text(
-                  'Terima kasih atas pesanan Anda',
+                  resolvedFooter,
+                  textAlign: pw.TextAlign.center,
                   style: const pw.TextStyle(fontSize: 8),
                 ),
               ),
@@ -195,8 +211,12 @@ class ReceiptPrinter {
     BuildContext context,
     Order order, {
     String? reportTitle,
+    String? headerSubtitle,
+    String? footerText,
   }) {
     final headerTitle = _resolveTitle(reportTitle);
+    final resolvedHeader = _resolveOrderHeader(headerSubtitle);
+    final resolvedFooter = _resolveOrderFooter(footerText);
     final dateStr = order.createdAt.isNotEmpty
         ? formatWibDateTime(order.createdAt)
         : '${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now().toUtc().add(const Duration(hours: 7)))} WIB';
@@ -233,7 +253,11 @@ class ReceiptPrinter {
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                     ),
-                    const Text('Nota Order Minyak Goreng', textAlign: TextAlign.center, style: TextStyle(fontSize: 10)),
+                    Text(
+                      resolvedHeader,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 10),
+                    ),
                     const Divider(),
                     _previewInfoRow('No. Order', order.orderCode),
                     _previewInfoRow('Tanggal', dateStr),
@@ -273,7 +297,11 @@ class ReceiptPrinter {
                       Text('Catatan: ${order.notes}', style: const TextStyle(fontSize: 10)),
                     ],
                     const Divider(),
-                    const Text('Terima kasih', textAlign: TextAlign.center, style: TextStyle(fontSize: 10)),
+                    Text(
+                      resolvedFooter,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 10),
+                    ),
                   ],
                 ),
               ),
@@ -287,7 +315,12 @@ class ReceiptPrinter {
             FilledButton.icon(
               onPressed: () async {
                 Navigator.pop(ctx);
-                await printOrder58mm(order, reportTitle: headerTitle);
+                await printOrder58mm(
+                  order,
+                  reportTitle: headerTitle,
+                  headerSubtitle: resolvedHeader,
+                  footerText: resolvedFooter,
+                );
               },
               icon: const Icon(Icons.print_outlined, size: 18),
               label: const Text('Cetak 58mm'),
@@ -754,7 +787,7 @@ class ReceiptPrinter {
               pw.SizedBox(height: 4),
               _dashedDivider(),
               _pdfInfoRow('No. Order', order.orderCode),
-              _pdfInfoRow('Waktu', dateStr),
+              _pdfInfoRow('Tanggal', dateStr),
               _pdfInfoRow('Pelanggan', storeLabel),
               _pdfInfoRow('Bayar', order.paymentMethod),
               _pdfInfoRow('Status', statusLabel),
@@ -910,7 +943,7 @@ class ReceiptPrinter {
                     const Text('Nota Setoran per Order', textAlign: TextAlign.center, style: TextStyle(fontSize: 10)),
                     const Divider(),
                     _previewInfoRow('No. Order', order.orderCode),
-                    _previewInfoRow('Waktu', dateStr),
+                    _previewInfoRow('Tanggal', dateStr),
                     _previewInfoRow('Pelanggan', storeLabel),
                     _previewInfoRow('Bayar', order.paymentMethod),
                     _previewInfoRow('Status', statusLabel),

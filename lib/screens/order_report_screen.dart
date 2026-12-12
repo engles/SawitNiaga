@@ -66,6 +66,7 @@ class _OrderReportScreenState extends State<OrderReportScreen> {
         23,
         59,
         59,
+        999,
       );
       return !wib.isBefore(start) && !wib.isAfter(end);
     }
@@ -166,7 +167,7 @@ class _OrderReportScreenState extends State<OrderReportScreen> {
       }
 
       OrderReport effectiveReport = backendReport;
-      if (_dateRange != null) {
+      if (_dateRange != null || _period != 'semua') {
         final completedOrders =
             filteredOrders.where((o) => o.status == 'selesai').toList();
         final totalRevenue =
@@ -199,7 +200,7 @@ class _OrderReportScreenState extends State<OrderReportScreen> {
 
         final belumDisetor = completedBuy - verifiedSetoran;
         effectiveReport = OrderReport(
-          period: 'custom',
+          period: _dateRange != null ? 'custom' : _period,
           totalOrders: filteredOrders.length,
           totalRevenue: totalRevenue,
           totalBuyAmount: totalBuy,

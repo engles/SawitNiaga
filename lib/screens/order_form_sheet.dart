@@ -199,6 +199,8 @@ class _OrderFormSheetState extends State<OrderFormSheet> {
       context,
       order,
       reportTitle: widget.api.printTitle,
+      headerSubtitle: widget.api.orderHeader,
+      footerText: widget.api.orderFooter,
     );
   }
 

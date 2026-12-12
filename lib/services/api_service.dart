@@ -6,9 +6,13 @@ import '../models/models.dart';
 class ApiService {
   static const String _prefBaseUrlKey = 'flask_api_base_url';
   static const String _prefPrintTitleKey = 'print_report_title';
+  static const String _prefOrderHeaderKey = 'order_receipt_header';
+  static const String _prefOrderFooterKey = 'order_receipt_footer';
   static const String _prefLastNotifIdKey = 'last_seen_notification_id';
   static const String _prefReadNotifIdsKey = 'locally_read_notification_ids';
   static const String defaultPrintTitle = 'SAWITNIAGA';
+  static const String defaultOrderHeader = 'Nota Order Minyak Goreng';
+  static const String defaultOrderFooter = 'Terima kasih atas pesanan Anda';
 
   static const String _envBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
@@ -22,6 +26,8 @@ class ApiService {
   // atau diubah langsung di aplikasi lewat tombol Pengaturan Server (disimpan permanen di DataStore)
   String baseUrl;
   String printTitle = defaultPrintTitle;
+  String orderHeader = defaultOrderHeader;
+  String orderFooter = defaultOrderFooter;
 
   ApiService({String? baseUrl})
       : baseUrl = (baseUrl != null && baseUrl.isNotEmpty)
@@ -46,6 +52,18 @@ class ApiService {
         printTitle = savedTitle.trim();
       } else {
         printTitle = defaultPrintTitle;
+      }
+      final savedHeader = await _prefs.getString(_prefOrderHeaderKey);
+      if (savedHeader != null && savedHeader.trim().isNotEmpty) {
+        orderHeader = savedHeader.trim();
+      } else {
+        orderHeader = defaultOrderHeader;
+      }
+      final savedFooter = await _prefs.getString(_prefOrderFooterKey);
+      if (savedFooter != null && savedFooter.trim().isNotEmpty) {
+        orderFooter = savedFooter.trim();
+      } else {
+        orderFooter = defaultOrderFooter;
       }
     } catch (_) {
       // Gunakan default jika DataStore belum tersedia
@@ -72,6 +90,38 @@ class ApiService {
       printTitle = cleaned;
       await _prefs.setString(_prefPrintTitleKey, cleaned);
     }
+  }
+
+  Future<void> saveOrderHeader(String rawHeader) async {
+    final cleaned = rawHeader.trim();
+    if (cleaned.isEmpty) {
+      orderHeader = defaultOrderHeader;
+      await _prefs.remove(_prefOrderHeaderKey);
+    } else {
+      orderHeader = cleaned;
+      await _prefs.setString(_prefOrderHeaderKey, cleaned);
+    }
+  }
+
+  Future<void> saveOrderFooter(String rawFooter) async {
+    final cleaned = rawFooter.trim();
+    if (cleaned.isEmpty) {
+      orderFooter = defaultOrderFooter;
+      await _prefs.remove(_prefOrderFooterKey);
+    } else {
+      orderFooter = cleaned;
+      await _prefs.setString(_prefOrderFooterKey, cleaned);
+    }
+  }
+
+  Future<void> saveReceiptSettings({
+    required String printTitle,
+    required String orderHeader,
+    required String orderFooter,
+  }) async {
+    await savePrintTitle(printTitle);
+    await saveOrderHeader(orderHeader);
+    await saveOrderFooter(orderFooter);
   }
 
   Future<int> getLastSeenNotificationId() async {

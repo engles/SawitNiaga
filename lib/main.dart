@@ -422,24 +422,59 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  void _openEditPrintTitleDialog() {
-    final ctrl = TextEditingController(text: _api.printTitle);
+  void _openEditReceiptSettingsDialog() {
+    final titleCtrl = TextEditingController(text: _api.printTitle);
+    final headerCtrl = TextEditingController(text: _api.orderHeader);
+    final footerCtrl = TextEditingController(text: _api.orderFooter);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Edit Judul Print Report'),
-        content: TextField(
-          controller: ctrl,
-          textCapitalization: TextCapitalization.characters,
-          decoration: const InputDecoration(
-            hintText: ApiService.defaultPrintTitle,
-            labelText: 'Judul Nota / Laporan 58mm',
-            border: OutlineInputBorder(),
+        title: const Text('Edit Pengaturan Nota'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleCtrl,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(
+                  hintText: ApiService.defaultPrintTitle,
+                  labelText: 'Judul Nota (Semua Nota 58mm)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: headerCtrl,
+                minLines: 1,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  hintText: ApiService.defaultOrderHeader,
+                  labelText: 'Header Nota Order',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: footerCtrl,
+                minLines: 1,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  hintText: ApiService.defaultOrderFooter,
+                  labelText: 'Footer Nota Order',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => ctrl.text = ApiService.defaultPrintTitle,
+            onPressed: () {
+              titleCtrl.text = ApiService.defaultPrintTitle;
+              headerCtrl.text = ApiService.defaultOrderHeader;
+              footerCtrl.text = ApiService.defaultOrderFooter;
+            },
             child: const Text('Default'),
           ),
           TextButton(
@@ -448,14 +483,18 @@ class _HomeShellState extends State<HomeShell> {
           ),
           FilledButton(
             onPressed: () async {
-              await _api.savePrintTitle(ctrl.text);
+              await _api.saveReceiptSettings(
+                printTitle: titleCtrl.text,
+                orderHeader: headerCtrl.text,
+                orderFooter: footerCtrl.text,
+              );
               if (!mounted) return;
               setState(() {
                 _serverVersion++;
               });
               if (ctx.mounted) Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Judul print disimpan: ${_api.printTitle}')),
+                const SnackBar(content: Text('Judul, header, dan footer nota disimpan')),
               );
             },
             child: const Text('Simpan'),
@@ -556,7 +595,7 @@ class _HomeShellState extends State<HomeShell> {
               if (value == 'form_order') {
                 _openFormOrderSheet();
               } else if (value == 'edit_print_title') {
-                _openEditPrintTitleDialog();
+                _openEditReceiptSettingsDialog();
               } else if (value == 'theme') {
                 widget.onToggleTheme();
               } else if (value == 'auth') {
@@ -584,7 +623,7 @@ class _HomeShellState extends State<HomeShell> {
                   children: [
                     Icon(Icons.edit_note_outlined, size: 20),
                     SizedBox(width: 10),
-                    Text('Edit Judul Print'),
+                    Text('Edit Judul & Nota Order'),
                   ],
                 ),
               ),
